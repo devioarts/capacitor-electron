@@ -25,6 +25,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - Scaffolded `template-electron`/`templates` code is now typechecked as part of `npm run typecheck` and `npm run build` (previously excluded — see AUDIT.md N9), which surfaced and fixed a real type error in `app.setVersion()` usage and an unsound array destructure in the InAppBrowser toolbar layout code.
 - Generated projects now get a `typescript` devDependency in `electron/package.json` (previously missing, causing `tsc: command not found` in scaffolded projects — AUDIT.md N9).
+- Preferences no longer treat a corrupted or unreadable `preferences.json` as empty and overwrite it on the next write. A corrupted file is kept as `preferences.json.corrupt-<timestamp>`; an unreadable one makes the call reject. File location and format are unchanged.
 
 ### Security
 - **BREAKING:** `InAppBrowser.openInWebView()` and `Browser.open()` no longer share the app's main session when `electron.session.partition` is not set; they use their own persistent session (`persist:cap-electron-inappbrowser`). Previously `clearCache`/`clearSessionCache` could wipe the app's own cookies and storage, and `permissions.allowed` also applied to the main window. Apps that relied on sharing cookies or logins between the main window and the embedded browser must pass the login explicitly; existing logins inside the embedded browser are lost once on upgrade.

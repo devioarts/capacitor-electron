@@ -33,15 +33,34 @@ function getStore(): Store {
   const map = new Map<string, string>();
 
   fssync.mkdirSync(storeDir, { recursive: true });
-  try {
-    const raw = JSON.parse(fssync.readFileSync(storePath, 'utf-8')) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(raw)) {
-      if (typeof v === 'string') map.set(k, v);
-    }
-  } catch { /* file absent or corrupted on first run */ }
+  for (const [k, v] of Object.entries(readStoreFile(storePath))) {
+    if (typeof v === 'string') map.set(k, v);
+  }
 
   _store = { map, path: storePath, persistQueue: Promise.resolve() };
   return _store;
+}
+
+function readStoreFile(file: string): Record<string, unknown> {
+  let raw: string;
+  try {
+    raw = fssync.readFileSync(file, 'utf-8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    // Any other failure must not look like an empty store — the next set() would wipe the file.
+    throw err;
+  }
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data as Record<string, unknown>;
+  } catch {
+    // Not JSON — handled below, same as JSON that isn't an object.
+  }
+  // Keep the damaged file for recovery instead of letting the next write replace it.
+  const backup = `${file}.corrupt-${Date.now()}`;
+  fssync.renameSync(file, backup);
+  console.warn(`[Preferences] ${file} is corrupted, moved to ${backup}`);
+  return {};
 }
 
 function isEnabled(): boolean {
@@ -61,7 +80,7 @@ function persist(store: Store): Promise<void> {
   // Async writes avoid blocking Electron's main process. The queue preserves
   // write order so older snapshots cannot land after newer Preferences changes.
   const write = store.persistQueue.then(async () => {
-    await fs.writeFile(tmpPath, payload, 'utf-8');
+    await fs.writeFile(tmpPath, payload, { encoding: 'utf-8', flush: true });
     await fs.rename(tmpPath, store.path);
   });
   store.persistQueue = write.catch(() => undefined);

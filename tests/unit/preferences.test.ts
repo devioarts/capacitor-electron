@@ -205,3 +205,62 @@ describe('Preferences.migrate', () => {
     expect(((await call('get', { key: 'taken' })) as { value: string }).value).toBe('original');
   });
 });
+
+// ── Damaged store ─────────────────────────────────────────────────────────────
+
+describe('Preferences damaged store', () => {
+  // The store is read once per module instance, so each case loads a fresh one.
+  async function freshStore(prepare: (file: string) => void) {
+    const userData = realFs.mkdtempSync(path.join(tmpDir, 'fresh-'));
+    const dir = path.join(userData, 'CapacitorStorage', 'TestApp');
+    const file = path.join(dir, 'preferences.json');
+    realFs.mkdirSync(dir, { recursive: true });
+    prepare(file);
+    mockGetPath.mockImplementation(() => userData);
+
+    vi.resetModules();
+    const fresh = new Map<string, Handler>();
+    const { ipcMain } = await import('electron');
+    (ipcMain.handle as ReturnType<typeof vi.fn>).mockImplementation(
+      (channel: string, fn: Handler) => fresh.set(channel, fn),
+    );
+    await import('../../src/adapter/main/plugins/preferences-main.js');
+    return { dir, file, run: (method: string, opts?: unknown) => fresh.get(`Preferences-${method}`)!(event, opts) };
+  }
+
+  it.each(['{"token":"abc', '', '[]', 'null', '"text"'])('sets aside a corrupted file (%j) and starts empty', async (content) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { dir, file, run } = await freshStore((f) => realFs.writeFileSync(f, content));
+
+    expect(await run('keys')).toEqual({ keys: [] });
+    await run('set', { key: 'a', value: '1' });
+
+    const backups = realFs.readdirSync(dir).filter((f) => f.startsWith('preferences.json.corrupt-'));
+    expect(backups).toHaveLength(1);
+    expect(realFs.readFileSync(path.join(dir, backups[0]), 'utf-8')).toBe(content);
+    expect(JSON.parse(realFs.readFileSync(file, 'utf-8'))).toEqual({ a: '1' });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('fails without writing while the file is unreadable, then recovers', async () => {
+    // A directory in place of the file makes the read fail on every OS.
+    const { dir, file, run } = await freshStore((f) => realFs.mkdirSync(f));
+
+    // The preload bridge turns this marker into a rejected promise.
+    const failure = { __capacitorElectronPluginError: true };
+    expect(await run('set', { key: 'a', value: '1' })).toMatchObject(failure);
+    expect(await run('get', { key: 'a' })).toMatchObject(failure);
+    expect(realFs.readdirSync(dir)).toEqual(['preferences.json']);
+
+    realFs.rmdirSync(file);
+    realFs.writeFileSync(file, '{"kept":"yes"}');
+    expect(await run('get', { key: 'kept' })).toEqual({ value: 'yes' });
+  });
+
+  it('starts empty without a backup when there is no file yet', async () => {
+    const { dir, run } = await freshStore(() => {});
+    expect(await run('keys')).toEqual({ keys: [] });
+    expect(realFs.readdirSync(dir)).toEqual([]);
+  });
+});
