@@ -42,6 +42,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - `cap-electron upgrade --all` no longer overwrites `electron.config.ts`, `electron-builder.config.ts`, or the name, version, author and other own fields in `electron/package.json`.
 - `cap-electron upgrade` adds missing files in subfolders too, such as `electron/user/menu/`; without them the build failed.
+- `npm run typecheck` in `electron/` checks the Electron files; it had no tsconfig and only printed the `tsc` help. Existing projects get the fix with `upgrade --all`.
 - Secure storage values saved by 0.3 stay readable: the app copies the old file to its new location at the first start.
 - `cap-electron add` and `upgrade --all` carry `appId`, `appName` and `webDir` from the Capacitor config into `electron.config.ts` and `electron-builder.config.ts` (previously `com.example.app`, `My App` and `dist`), and set `main` in the root `package.json`, without which packaging failed.
 - New projects use `loadMode: 'protocol'`, so web builds with absolute asset paths load in the packaged app.

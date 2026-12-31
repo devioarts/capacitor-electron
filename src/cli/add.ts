@@ -19,7 +19,7 @@ import {
 import { findPackageRoot } from './dae-resolve.js';
 import { sourceAndInjectMainPreload } from './main-preload-inject.js';
 import { readCapacitorConfig } from './capacitor-config.js';
-import { ensureMainField, writeProjectConfigs } from './project-config.js';
+import { ensureMainField, writeElectronTsconfig, writeProjectConfigs } from './project-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -138,9 +138,12 @@ function sourceFromInstalledElectronPackage(): void {
   ensureMainField(capacitorRoot);
   // Renamed (not tsconfig.json) — the project root already has its own
   // tsconfig.json for the web app; this one only covers electron.config.ts/
-  // electron-builder.config.ts/electron/**/*.ts for editors that pick up
-  // secondary tsconfig*.json files, and is never referenced by any build step.
-  copyIfAbsent(path.join(pkgTemplates, 'tsconfig.json'), path.join(capacitorRoot, 'tsconfig.electron.json'));
+  // electron-builder.config.ts/electron/**/*.ts for editors and the typecheck
+  // script in electron/package.json, and is never referenced by any build step.
+  if (!fs.existsSync(path.join(capacitorRoot, 'tsconfig.electron.json'))) {
+    writeElectronTsconfig(pkgTemplates, capacitorRoot);
+    console.log('[cap-electron] Created tsconfig.electron.json');
+  }
 }
 
 function copyIfAbsent(src: string, dest: string): void {

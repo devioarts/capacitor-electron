@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ensureMainField, writeProjectConfigs } from '../../src/cli/project-config.js';
+import { ensureMainField, writeElectronTsconfig, writeProjectConfigs } from '../../src/cli/project-config.js';
 
 // The real templates, so an upstream change that breaks the replacements fails here.
 const templates = resolve(dirname(fileURLToPath(import.meta.url)), '../../node_modules/@devioarts/electron/templates');
@@ -39,6 +39,14 @@ describe('writeProjectConfigs', () => {
     expect(writeProjectConfigs(templates, root, meta)).toEqual(['electron-builder.config.ts']);
     expect(read('electron.config.ts')).toBe('mine');
     expect(writeProjectConfigs(templates, root, meta)).toEqual([]);
+  });
+});
+
+describe('writeElectronTsconfig', () => {
+  it('covers only the Electron files, not the web app or the 0.3 backup', () => {
+    writeElectronTsconfig(templates, root);
+    expect((JSON.parse(read('tsconfig.electron.json')) as { include: string[] }).include)
+      .toEqual(['electron.config.ts', 'electron-builder.config.ts', 'electron/**/*.ts']);
   });
 });
 

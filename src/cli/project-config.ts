@@ -61,6 +61,14 @@ export function writeProjectConfigs(
   return written;
 }
 
+/** Writes tsconfig.electron.json, limited to the Electron files: the web app has its own tsconfig. */
+export function writeElectronTsconfig(pkgTemplates: string, root: string): void {
+  const source = fs.readFileSync(path.join(pkgTemplates, 'tsconfig.json'), 'utf-8');
+  fs.writeFileSync(path.join(root, 'tsconfig.electron.json'), replaceAll(source, [
+    [`"include": ["**/*.ts"]`, `"include": ["electron.config.ts", "electron-builder.config.ts", "electron/**/*.ts"]`],
+  ], 'tsconfig.json'));
+}
+
 /**
  * electron-builder starts the packaged app from the root package.json's `main`.
  * A `main` that points to an existing file belongs to the user and is kept.

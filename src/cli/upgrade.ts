@@ -18,7 +18,7 @@ import { readAppMeta } from './metadata.js';
 import { findPackageRoot } from './dae-resolve.js';
 import { sourceAndInjectMainPreload } from './main-preload-inject.js';
 import { readCapacitorConfig } from './capacitor-config.js';
-import { ensureMainField, writeProjectConfigs } from './project-config.js';
+import { ensureMainField, writeElectronTsconfig, writeProjectConfigs } from './project-config.js';
 import {
   BACKUP_DIR,
   assertBackupIsFree,
@@ -105,7 +105,9 @@ async function main(): Promise<void> {
           updated++;
         }
         ensureMainField(capacitorRoot);
-        updated += copyOverwrite(path.join(pkgTemplates, 'tsconfig.json'), path.join(capacitorRoot, 'tsconfig.electron.json'));
+        writeElectronTsconfig(pkgTemplates, capacitorRoot);
+        console.log('  updated  tsconfig.electron.json');
+        updated++;
       }
 
       const pkgUpdated = mergePackageJson(
@@ -224,13 +226,6 @@ function addMissingFiles(templateDir: string, electronDir: string, label: string
     }
   }
   return added;
-}
-
-function copyOverwrite(src: string, dest: string): number {
-  if (!fs.existsSync(src)) return 0;
-  fs.copyFileSync(src, dest);
-  console.log(`  updated  ${path.relative(capacitorRoot, dest)}`);
-  return 1;
 }
 
 function mergePackageJson(templatePkgPath: string, existingPkgPath: string): boolean {

@@ -65,10 +65,10 @@ capacitor-electron/
 │   │           └── main.ts, preload.ts
 │   └── (main.ts/preload.ts are no longer templated here — sourced unmodified from
 │        the installed @devioarts/electron package's own templates/electron/ and
-│        injected via src/cli/main-preload-inject.ts. electron/user/, electron/plugins/,
-│        and tsconfig.electron.json are also sourced from that package, unmodified;
-│        electron.config.ts and electron-builder.config.ts get the Capacitor identity,
-│        see src/cli/project-config.ts.)
+│        injected via src/cli/main-preload-inject.ts. electron/user/ and electron/plugins/
+│        are also sourced from that package, unmodified; electron.config.ts and
+│        electron-builder.config.ts get the Capacitor identity, tsconfig.electron.json
+│        only covers the Electron files, see src/cli/project-config.ts.)
 └── scripts/
     └── build.ts          ← build script: tsc + esbuild (CJS variants + CLI bundling)
 ```

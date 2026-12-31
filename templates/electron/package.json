@@ -24,7 +24,7 @@
     "build:preload": "esbuild preload.ts --bundle --platform=node --external:electron --sourcemap --outfile=dist/preload.cjs",
     "build": "npm run build:main && npm run build:preload",
     "watch": "concurrently \"npm run build:main -- --watch\" \"npm run build:preload -- --watch\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit -p ../tsconfig.electron.json"
   },
   "dependencies": {
     "@devioarts/electron": "^0.1.0",
