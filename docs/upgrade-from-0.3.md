@@ -19,6 +19,10 @@ If the command stops, for example because `npm install` failed, fix the problem 
 - Replaces the removed `@devioarts/capacitor-electron/globals` type reference.
 - Prints what is left to do in your project.
 
+## Linux packages
+
+The converter defaults to `deb` when no Linux target was specified. It keeps explicit targets and existing builder files. Check the root package metadata before building. If your AppImage launcher adds `--no-sandbox`, the packaged app will refuse to start. See [Linux setup](../README.md#linux-setup).
+
 ## Finish by hand
 
 1. Remove `plugins.Electron` and the import from `./electron/src` from the Capacitor config. They are no longer used.

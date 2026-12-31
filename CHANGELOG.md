@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [1.0.0] - Unreleased
 
 ### Changed — BREAKING
+- Linux builds default to `.deb` in new projects and 0.3 conversions without an explicit target. Existing builder configs are preserved. Packaged Linux apps now reject `--no-sandbox`, including when added by an AppImage launcher. See [Linux setup](README.md#linux-setup) for package metadata and Ubuntu development.
 - **Electron 45** (from 43) in the package, the playground, and generated projects. Existing projects get it with `cap-electron upgrade --all` followed by `npm install` in `electron/`. What it means for apps:
   - macOS 12, 32-bit Windows (`ia32`), and 32-bit ARM Linux (`armv7l`) are no longer supported. Remove those architectures from `electron-builder.config.ts`.
   - Screen capture needs `'display-capture'` in `security.allowedPermissions`, and in `permissions.allowed` for `InAppBrowser.openInWebView()`. `'media'` now covers only camera and microphone.
@@ -49,6 +50,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `LocalNotifications.update()`, `cancelAll()`, `getAll()`, `getByIds()` and `removeDeliveredNotificationsById()` (`@capacitor/local-notifications` 8.3+), and a no-op `App.toggleEdgeGestureHandler()` (`@capacitor/app` 9).
 
 ### Fixed
+- On Windows, quitting Electron during `cap-electron run` or `open` now stops the esbuild watchers and the dev server started by that session.
+- `cap-electron run` and `open` ignore identical build output, preventing an extra Electron restart when the first watch build finishes.
+- Editing `electron/preload.ts` in development reloads the main window with the new preload while keeping the main process running, as in 0.3.
 - `cap-electron upgrade --all` no longer overwrites `electron.config.ts`, `electron-builder.config.ts`, or the name, version, author and other own fields in `electron/package.json`.
 - `cap-electron upgrade` adds missing files in subfolders too, such as `electron/user/menu/`; without them the build failed.
 - `npm run typecheck` in `electron/` checks the Electron files; it had no tsconfig and only printed the `tsc` help. Existing projects get the fix with `upgrade --all`.

@@ -26,7 +26,7 @@ const config: Configuration = {
     icon: 'public/assets/icon.png',
   },
   linux: {
-    target: ['deb', 'AppImage'],
+    target: ['deb'],
     icon: 'public/assets/icon.png',
   },
 };

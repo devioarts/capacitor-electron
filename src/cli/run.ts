@@ -35,6 +35,7 @@ if (!fs.existsSync(path.join(electronDir, 'package.json'))) {
 const { url: devUrl, host, port } = await readDevUrl();
 
 const children: ChildProcess[] = [];
+let electronProc: ChildProcess | null = null;
 const watchers: fs.FSWatcher[] = [];
 let devServerOurs = false; // true = we started it, false = it was already running
 let cleanupPromise: Promise<void> | null = null;
@@ -43,10 +44,17 @@ let cleanupPromise: Promise<void> | null = null;
 // Windows cannot signal POSIX process groups, so use taskkill /T there instead.
 function killGroup(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM'): void {
   if (child.pid == null) return;
+  // Killing Chromium helpers first can crash the Linux GPU process during a restart.
+  if (process.platform === 'linux' && child === electronProc && signal === 'SIGTERM') {
+    child.kill(signal);
+    return;
+  }
   if (process.platform === 'win32') {
+    if (child.exitCode !== null || child.signalCode !== null) return;
     try {
       const args = ['/PID', String(child.pid), '/T'];
-      if (signal === 'SIGKILL') args.push('/F');
+      // Stop the whole dev tool tree before npm exits and taskkill loses its descendants.
+      if (child !== electronProc || signal === 'SIGKILL') args.push('/F');
       execFileSync('taskkill', args, { stdio: 'ignore' });
     } catch {
       try { child.kill(signal); } catch { /* ignore */ }
@@ -159,13 +167,20 @@ function runNpmScript(script: string, cwd: string): void {
 // Spawn in its own process group so we can kill the whole tree later.
 function spawnGroup(cmd: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): ChildProcess {
   const target = spawnTarget(cmd, args, env);
+  const checkSandbox = process.platform === 'linux' && args[0] === electronCli;
   const child = spawn(target.cmd, target.args, {
     cwd,
-    stdio: 'inherit',
+    stdio: checkSandbox ? ['inherit', 'inherit', 'pipe'] : 'inherit',
     // detached gives us a POSIX process group on macOS/Linux. On Windows it can
     // open a separate console window; taskkill /T handles cleanup there instead.
     detached: process.platform !== 'win32',
     env,
+  });
+  child.stderr?.on('data', (chunk: Buffer) => {
+    process.stderr.write(chunk);
+    if (/FATAL:sandbox\/linux|No usable sandbox|SUID sandbox helper/.test(chunk.toString())) {
+      console.error('[cap-electron] On Ubuntu, use ELECTRON_OVERRIDE_DIST_PATH with a matching Electron installation and its AppArmor profile. See the Linux setup in the README.');
+    }
   });
   child.on('error', (err) => {
     console.error(`[cap-electron] Failed to start "${cmd}": ${err.message}`);
@@ -193,8 +208,15 @@ if (!devRunning) {
 
 // ── 2. Electron initial build + watch ─────────────────────────────────────────
 
+const mainCjs = path.join(electronDir, 'dist', 'main.cjs');
+const preloadCjs = path.join(electronDir, 'dist', 'preload.cjs');
+let mainBundle: Buffer;
+let preloadBundle: Buffer;
 try {
   runNpmScript('build', electronDir);
+  // esbuild --watch rewrites both bundles on startup, even when nothing changed.
+  mainBundle = fs.readFileSync(mainCjs);
+  preloadBundle = fs.readFileSync(preloadCjs);
 } catch {
   console.error('[cap-electron] Electron source compilation failed.');
   await exitCleanly(1);
@@ -219,7 +241,6 @@ try {
   await exitCleanly(1);
 }
 
-let electronProc: ChildProcess | null = null;
 let intentionalRestart = false;
 
 function launchElectron(restart = false): void {
@@ -228,7 +249,7 @@ function launchElectron(restart = false): void {
     : '[cap-electron] Launching Electron...'
   );
   // From the project root: electron.config.ts paths (icon, splash, tray) are relative to it.
-  electronProc = spawnGroup(process.execPath, [electronCli, path.join(electronDir, 'dist', 'main.cjs')], capacitorRoot);
+  electronProc = spawnGroup(process.execPath, [electronCli, mainCjs], capacitorRoot);
   electronProc.on('exit', (code) => {
     if (intentionalRestart) {
       intentionalRestart = false;
@@ -243,45 +264,39 @@ launchElectron();
 
 // ── 5. Hot-reload watchers ────────────────────────────────────────────────────
 
-let restartTimer: ReturnType<typeof setTimeout> | null = null;
-let reloadTimer:  ReturnType<typeof setTimeout> | null = null;
+let changeTimer: ReturnType<typeof setTimeout> | undefined;
 
-function scheduleRestart(): void {
-  if (intentionalRestart) return;
-  if (restartTimer) clearTimeout(restartTimer);
-  // A restart covers any pending preload reload too.
-  if (reloadTimer) { clearTimeout(reloadTimer); reloadTimer = null; }
-  restartTimer = setTimeout(() => {
-    restartTimer = null;
-    console.log('[cap-electron] main.cjs changed — restarting Electron...');
-    intentionalRestart = true;
-    if (electronProc) killGroup(electronProc);
-  }, 400);
-}
-
-function scheduleReload(): void {
-  // Skip if a restart is already queued — restart picks up preload changes too.
-  if (intentionalRestart || restartTimer) return;
-  if (reloadTimer) clearTimeout(reloadTimer);
-  reloadTimer = setTimeout(() => {
-    reloadTimer = null;
-    if (intentionalRestart || restartTimer) return;
-    console.log('[cap-electron] preload.cjs changed — reloading renderer...');
+function scheduleUpdate(): void {
+  clearTimeout(changeTimer);
+  changeTimer = setTimeout(() => {
+    if (cleanupPromise) return;
     try {
-      fs.writeFileSync(reloadSignal, Date.now().toString());
+      const main = fs.readFileSync(mainCjs);
+      const preload = fs.readFileSync(preloadCjs);
+      const restart = !main.equals(mainBundle);
+      const reload = !preload.equals(preloadBundle);
+      mainBundle = main;
+      preloadBundle = preload;
+
+      // A restart also loads the latest preload.
+      if (intentionalRestart) return;
+      if (restart) {
+        console.log('[cap-electron] main.cjs changed — restarting Electron...');
+        intentionalRestart = true;
+        if (electronProc) killGroup(electronProc);
+      } else if (reload) {
+        console.log('[cap-electron] preload.cjs changed — reloading renderer...');
+        fs.writeFileSync(reloadSignal, Date.now().toString());
+      }
     } catch (e) {
-      console.error(`[cap-electron] Failed to write reload signal: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`[cap-electron] Failed to apply build changes: ${e instanceof Error ? e.message : String(e)}`);
     }
   }, 400);
 }
 
-const mainCjs    = path.join(electronDir, 'dist', 'main.cjs');
-const preloadCjs = path.join(electronDir, 'dist', 'preload.cjs');
-
-// dist/ was just built — both files exist. Watch them for hot-reload.
 try {
-  watchers.push(fs.watch(mainCjs,    scheduleRestart));
-  watchers.push(fs.watch(preloadCjs, scheduleReload));
+  watchers.push(fs.watch(mainCjs, scheduleUpdate));
+  watchers.push(fs.watch(preloadCjs, scheduleUpdate));
 } catch (e) {
   console.error(`[cap-electron] Failed to watch build output files: ${e instanceof Error ? e.message : String(e)}`);
   await exitCleanly(1);

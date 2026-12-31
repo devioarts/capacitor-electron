@@ -47,7 +47,7 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 
 | Check | macOS (Apple Silicon) | Windows 11 ARM (VM) | Ubuntu 26.04 ARM (VM) |
 |---|---|---|---|
-| Unit, integration and E2E tests | ✅ 274 / 20 / 23 ³ | 🧪 | 🧪 |
+| Unit, integration and E2E tests | ✅ 276 / 20 / 24 (local changes below) | 🧪 | 🧪 |
 | Packaged app installs and starts | ✅ Capacitor 8 and 9, unpacked app ¹ | ✅ | ✅ |
 | SQLite, Preferences, secure storage and files after a restart | ✅ ¹ | ✅ | ✅ |
 | Conversion from 0.3 with data | ✅ ¹ | ✅ | ✅ |
@@ -55,11 +55,11 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 | `Filesystem` limits, `schedule.on` rejected | ✅ unit tests | ✅ | ✅ |
 | Notifications with buttons | ✅ earlier commit | ✅ once per press ² | ✅ |
 | Text reply in a notification | ✅ earlier commit | ✅ once with the entered text ² | — |
-| Click on the notification body | 🧪 | ✅ once ² | 🧪 |
+| Click on the notification body | 🧪 | ✅ once ² | ✅ once per API |
 | Tray, badge count and progress on the icon | 🧪 not repeated for 1.0 | ✅ tray and progress; Electron has no badge count on Windows | ✅ |
-| Installer: clean install, update, reinstall, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | — |
-| `cap-electron run` from a path with a space | 🧪 | ✅ | 🧪 |
-| Window position after a restart | 🧪 | ✅ | ⚠️ only the size is restored, probably a Wayland limit |
+| Installer: clean install, update, reinstall, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | ✅ .deb, local test app |
+| `cap-electron run` from a path with a space | ✅ Angular on port 5183 | ✅ | ✅ with versioned Electron |
+| Window position after a restart | ✅ Angular app, see below | ✅ | ⚠️ only the size is restored, probably a Wayland limit |
 
 ¹ Checked at a40b875, before the last changes to `Filesystem` paths, InAppBrowser links and `schedule.on`.
 
@@ -70,18 +70,40 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 | `LocalNotifications` | `ano` from Notification Center | `odpoved` with `inputValue` equal to `testln` | `tap` |
 | `window.Electron.notifications` | `action` with index 1 | `reply` with `testen` | `click` |
 
-³ On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 at `eea0474` with `@devioarts/electron` `46cc370`. The local Filesystem test checked the empty path with `resolveRemovablePath` directly, without calling `rmdir`.
+On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 at `eea0474` with `@devioarts/electron` `46cc370`. The local Filesystem test checked the empty path with `resolveRemovablePath` directly, without calling `rmdir`.
+
+### Windows 11 ARM64 VM, 2026-12-31 to 2027-01-01
+
+Tested local changes on `327803f` and `ed04664` with Electron 45.8.3 and Vite 8.0.16. Both `run` and `open` launched once and ignored identical bundle rewrites. In each session, two edits to `main.ts` each replaced the main process once. Three edits to `preload.ts` each loaded the new bridge value once with the same main PID, native window handle and webContents. Editing both files together caused one restart with the new preload.
+
+**Shutdown on 2027-01-01.** Before the fix, `app.quit()` left Vite running on port 5183. The CLI built from tag `v0.3.0` with Electron 43.0.0 also left Vite and both esbuild watchers running five seconds after exit. With the fix, `run` and `open` passed the edit sequence again, exited 0, removed `.dev-reload` and left no project processes or listener. With a separately started Vite, `open` stopped both watchers and the same server PID still returned HTTP 200. The CLI lifecycle test for server and watcher shutdown also passed on Windows.
+
+### Follow-up checks on 2026-12-31
+
+| System | Builds | Result |
+|---|---|---|
+| Ubuntu 26.04 ARM64 VM, GNOME Wayland | Preload fix on `327803f` with local `ed04664` changes, Vite 8.0.16 and Electron 45.8.3 | Before the fix a signal left the original preload value in the page. With both `run` and `open`, each of three preload edits loaded the new bridge value once in the same window and main process. Rewriting identical output did nothing. A combined main and preload edit restarted Electron once, then the next preload edit reloaded the page normally. The sandbox stayed active and shutdown released port 5183. |
+| Ubuntu 26.04 ARM64 VM, GNOME Wayland | Watch fix on `327803f` with local `ed04664` changes, Vite 8.0.16 and Electron 45.8.3 | Reproduced two main process launches before the first ready event. After the fix, three `run` sessions and two `open` sessions each launched once. Identical rewrites had no effect. Eight main edits each caused one restart, including a simultaneous preload edit. Each session released port 5183 and removed the reload signal on group SIGHUP. Before the adapter fix above, the CLI wrote the preload signal but no new renderer load completed within four seconds. |
+| macOS 27.3 arm64 | Local changes on `327803f` and `ed04664` | Lint, typecheck, 276 unit, 20 integration and 24 E2E tests passed, including loading a changed preload in the same window. Both playgrounds built x64 and arm64 .deb files. On Ubuntu ARM64, checked both arm64 packages for maintainer, homepage, executable-specific AppArmor profiles and desktop entries without `--no-sandbox`. |
+| Ubuntu 26.04 ARM64 VM, GNOME Wayland | Local changes on `327803f` and `ed04664`, Electron 45.8.3 | Both CLIs gave a sandbox diagnostic and exited 1 with the restricted npm binary. With [Linux setup](README.md#linux-setup), both launched in a path containing spaces, restarted twice after main edits and released ports on group SIGHUP. Verified the bridge, platform `electron` in Capacitor and sandboxed renderers. Repeated with Vite 8.0.16. Before the watch fix above, one Capacitor start included an extra restart after the initial watch build. |
+| Ubuntu 26.04 ARM64 VM | Same local builds, test app generated with `cap-electron add` | Installed the unsigned .deb 1.0.0. The bridge checked a local feed, downloaded 1.0.1 and called `quitAndInstall()`. After system authorization the app restarted automatically. Both dpkg and the bridge reported 1.0.1. Both versions ran with nested PID namespaces, NoNewPrivs 1 and Seccomp 2. A separate launch with `--no-sandbox` showed the error and exited 1 before onReady. Removed the package. |
+| Windows 11 ARM VM | `327803f` with `ed04664`, Angular app | Built two unsigned NSIS installers with `cap-electron build win`. Installed 1.0.0 and used the updater with a loopback feed to download and install 1.0.1. It restarted automatically. Both versions rendered the heading, reported platform `electron` and the same native app ID, and refused screen enumeration. Verified 1.0.1 in the EXE and registry. |
+| Ubuntu 26.04 ARM VM, GNOME Wayland | `3af1b5e` with `3f78388` | Clicked the LocalNotifications card in the notification center and the Electron banner. Received exactly one `tap` and one `click`, respectively. Watched each for 3 seconds after delivery. |
+| Ubuntu 26.04 ARM VM, Wayland and X11 (Xvfb) | Installed playground and Angular AppImage below | Live capture tracked both color changes in the playground. The Angular app rejected source enumeration without `display-capture`. |
+| macOS 27.3 arm64 | `327803f` with `ed04664` | The packaged Angular app restored its position (77, 98) and size 855×572 on restart. |
+| macOS 27.3 arm64 | Same commits, Angular dev server | Ran `cap-electron run` in a path with spaces. The Angular heading, platform and native app ID survived a restart after editing `electron/main.ts`. Sending SIGHUP to the process group freed port 5183 and stopped both watchers. Sending it to the dispatcher alone left the server, watchers and Electron running. |
+| macOS 27.3 arm64 and x64 under Rosetta | `327803f` with `ed04664` | Angular CLI 22.3.2, Angular 22.3.4 and Capacitor 9.2.1. Ran `cap-electron add`, `sync` and `build mac` with `webDir` set to `dist/angular-check/browser`. Both unsigned apps rendered the Angular heading, reported platform `electron` and returned the configured ID from `App.getInfo()`. |
+| macOS 27.3, x64 under Rosetta | Same commits, packaged playground | Verified the 400×280 splash image and transition to the main window. Launching again restored a hidden window and the second process exited 0. |
+| Windows 11 ARM VM | `ed04664`, standalone project | `dae run` worked in a path with spaces. Verified restart on a main-process edit, second start from the tray and `dae kill`. See the electron test log. |
+| Windows 11 ARM VM | `11bf145` with `8460723` | The packaged playground captured a live screen stream, including two color changes. Clicking the tray icon hid the window. A second launch restored the original process's window and exited 0. |
+| Windows 11 ARM VM | `ed04664`, standalone Electron app | The updater installed 1.0.1 over 1.0.0 from a local feed and restarted the test app. The Capacitor playground had no update feed. |
+| Ubuntu 26.04 ARM VM | `327803f` with `ed04664` | The Angular AppImage could not mount without `libfuse.so.2`. With `APPIMAGE_EXTRACT_AND_RUN=1` the app rendered the heading, reported platform `electron` and returned the configured app ID. |
+| Ubuntu 26.04 ARM VM | `3af1b5e` with `3f78388`, installed playground | An InAppBrowser test page opened the local test handler for `mailto:` and blocked an unlisted scheme. Both schemes were registered to the same test handler. On a private session bus without a keyring, `basic_text` retained a test value across restart. |
 
 Not tested yet:
 
-- click on the body of a notification on Linux
-- `dae run` on Windows
-- second start while the window is hidden in the tray
-- splash screen
-- final x64 build, physical x64 computer
-- opening another app from a link in InAppBrowser
-- signed builds, automatic updates
-- a real Angular project
+- physical x64 computer
+- signed builds and updates from a production feed
 
 ---
 
@@ -113,13 +135,13 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `copy` | Build web app → `npx cap-electron copy` → Expected: `webDir` output copied to `electron/app/`; `electron-init.js` injected into `index.html` | ✅ | ✅ | 🧪 |                                                              |
 | `update` | `npx cap-electron update` → Expected: plugin bridges in `electron/capacitor-plugins/generated/` regenerated; global types injected; config synced | ✅ | ✅ | 🧪 |                                                              |
 | `sync` | `npx cap-electron sync` → Expected: runs `copy` then `update`; if `copy` fails, `update` still runs | ✅ | ✅ | 🧪 |                                                              |
-| `open` / `run` (dev) | `npx cap-electron open` or `npx cap-electron run` → Expected: Vite dev server starts; Electron launches pointing to dev URL; app loads in window | ✅ | ✅ | 🧪 |                                                              |
-| Hot-restart on main change | While `open` running → edit `electron/dist/main.cjs` → Expected: Electron main process restarts automatically; window reloads | ✅ | ✅ | 🧪 |                                                              |
-| Renderer reload on preload change | While `open` running → edit `electron/dist/preload.cjs` → Expected: renderer window reloads automatically | ✅ | ✅ | 🧪 |                                                              |
+| `open` / `run` (dev) | `npx cap-electron open` or `npx cap-electron run` → Expected: Vite dev server starts; Electron launches pointing to dev URL; app loads in window | ✅ | ✅ | ✅ | Vite 8.0.16 on Ubuntu ARM64, see follow-up checks |
+| Hot-restart on main change | While `open` running → edit `electron/dist/main.cjs` → Expected: Electron main process restarts automatically; window reloads | ✅ | ✅ | ✅ | Eight edits on Ubuntu ARM64 and six on Windows ARM64, including combined edits |
+| Renderer reload on preload change | While `open` running → edit `electron/dist/preload.cjs` → Expected: renderer window reloads automatically | ✅ | ✅ | ✅ | Verified the new preload value in the same window on Ubuntu and Windows ARM64 |
 | `build` | `npx cap-electron build` → Expected: Electron sources compiled; electron-builder packages for host OS; installer artifact created in `release/` | ✅ | 🧪 | 🧪 |                                                              |
 | `build mac` | Run on macOS → Expected: `.dmg` created | ✅ | — | — | Gatekeeper requires code signing for unsigned-build warnings |
 | `build win` | Run on Windows → Expected: NSIS `.exe` installer created | — | 🧪 | — |                                                              |
-| `build linux` | Run on Linux → Expected: AppImage (or configured target) created | — | — | 🧪 |                                                              |
+| `build linux` | Run on Linux → Expected: .deb (or configured target) created | — | — | 🧪 |                                                              |
 | `kill` | With a running Electron instance → `npx cap-electron kill` → Expected: Node/Electron processes bound to project root terminated; exit code 0 | ✅ | 🧪 | 🧪 | Dev cleanup helper; matches process command lines containing the project root, so review printed PIDs when other tools are using the same path |
 | `upgrade` | On existing project → Expected: `electron/main.ts` and `electron/preload.ts` updated; `electron/user/` files left intact; generated files cleaned and regenerated | ✅ | ✅ | 🧪 |                                                              |
 | `upgrade --all` | → Expected: also refreshes `tsconfig.electron.json` and merges template deps/scripts into `electron/package.json`; existing `electron.config.ts` and `electron-builder.config.ts` stay unchanged | ✅ | ✅ | 🧪 |                                                              |
@@ -381,13 +403,13 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | 🧪 | 🧪 | 🧪 | |
-| `update-available` event | Feed has newer version → Expected: `update-available` event with `UpdateInfo` (`version`, `releaseNotes`) | 🧪 | 🧪 | 🧪 | |
+| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | 🧪 | 🧪 | ✅ | Loopback feed on ARM64 |
+| `update-available` event | Feed has newer version → Expected: `update-available` event with `UpdateInfo` (`version`, `releaseNotes`) | 🧪 | 🧪 | ✅ | Confirmed version 1.0.1 |
 | `update-not-available` event | Feed has same/older version → Expected: `update-not-available` event | 🧪 | 🧪 | 🧪 | |
 | `downloadUpdate()` | After `update-available` → **downloadUpdate()** → Expected: `download-progress` events; then `update-downloaded` | 🧪 | 🧪 | 🧪 | |
 | `download-progress` event | During download → Expected: repeated events with `{ bytesPerSecond, percent, transferred, total }` | 🧪 | 🧪 | 🧪 | |
-| `update-downloaded` event | After download completes → Expected: `update-downloaded` event fires | 🧪 | 🧪 | 🧪 | |
-| `quitAndInstall()` | After `update-downloaded` → **quitAndInstall()** → Expected: app quits; installer / updater runs | 🧪 | 🧪 | 🧪 | |
+| `update-downloaded` event | After download completes → Expected: `update-downloaded` event fires | 🧪 | 🧪 | ✅ | Received 1.0.1 |
+| `quitAndInstall()` | After `update-downloaded` → **quitAndInstall()** → Expected: app quits; installer / updater runs | 🧪 | 🧪 | ✅ | System authorization and automatic relaunch |
 | `error` event | Provide invalid feed URL → **checkForUpdate()** → Expected: `error` event with error message | 🧪 | 🧪 | 🧪 | |
 | Bridge absent when disabled | `app.autoUpdater.enabled: false` in config → Electron Info → Expected: updater bridge shown as absent | 🧪 | 🧪 | 🧪 | |
 
@@ -637,14 +659,15 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 | `loadMode: 'server'` | Set `app.loadMode: 'server'` → launch → verify URL in DevTools → Expected: app served from `http://127.0.0.1:<port>` instead of `file://` | 🧪 | 🧪 | 🧪 | Enables WebUSB / WebBluetooth; no visual difference |
 | `loadMode: 'file'` IPC trust | In a packaged file-mode build, navigate the main window to a local HTML file outside `resources/app/` → Expected: privileged IPC from that file is rejected; app files under `resources/app/` remain trusted | 🧪 | 🧪 | 🧪 | Security guard: local files are not automatically trusted |
 | Vite dev URL | Set `dev.url` in config → `open` → Expected: Electron loads from that URL | ✅ | ✅ | 🧪 | |
-| Electron hot-restart on main change | `open` → edit `electron/dist/main.cjs` → save → Expected: Electron main process restarts; window reloads | ✅ | ✅ | 🧪 | |
-| Renderer reload on preload change | `open` → edit `electron/dist/preload.cjs` → save → Expected: renderer reloads automatically | ✅ | ✅ | 🧪 | |
+| Electron hot-restart on main change | `open` → edit `electron/dist/main.cjs` → save → Expected: Electron main process restarts; window reloads | ✅ | ✅ | ✅ | Verified with edits to main.ts on Ubuntu and Windows ARM64 |
+| Renderer reload on preload change | `open` → edit `electron/dist/preload.cjs` → save → Expected: renderer reloads automatically | ✅ | ✅ | ✅ | Verified the new preload value in the same window on Ubuntu and Windows ARM64 |
 | `window.Electron` bridge | Launch → DevTools console → `window.Electron` → Expected: object with all bridge methods present | ✅ | ✅ | 🧪 | |
 | `window._CapElectron` bridge | Launch → DevTools → `window._CapElectron` → Expected: internal Capacitor IPC bridge object present | ✅ | ✅ | 🧪 | |
 | Sandbox compatibility | Set `webPreferences.sandbox: true` → launch → Expected: all `window.Electron` bridge functions still work via `contextBridge` | 🧪 | 🧪 | 🧪 | |
 | electron-builder — macOS `.dmg` | Build for mac → Expected: `.dmg` mounts; drag to Applications; launches; no Gatekeeper block | 🧪 | — | — | Code signing required for Gatekeeper |
 | electron-builder — Windows NSIS | Build for win → Expected: `.exe` NSIS installer runs cleanly; app installs and launches | — | 🧪 | — | |
-| electron-builder — Linux AppImage | Build for linux → Expected: AppImage marked executable; launches without system install | — | — | 🧪 | |
+| electron-builder — Linux .deb | Install, launch with sandbox and update using the local feed | — | — | ✅ | Ubuntu ARM64 test app, see follow-up checks |
+| electron-builder — optional AppImage | Launch on a system supporting sandboxed AppImages | — | — | 🧪 | |
 | Production packaging smoke test | Packaged app → launch without dev server → Expected: `electron-init.js` loads; dialogs, filesystem, notifications work | ⚠️ | ⚠️ | 🧪 | Installer issues on macOS and Windows |
 
 ---

@@ -74,14 +74,14 @@ type FixtureServer = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function launchApp(): Promise<ElectronApplication> {
+async function launchApp(main = ELECTRON_MAIN): Promise<ElectronApplication> {
   await waitForDevServer();
   // Use a unique user-data-dir per test run so the single-instance lock
   // does not conflict with a developer's live `cap-electron run` session.
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-e2e-'));
   const app = await electron.launch({
     // The mock keychain keeps safeStorage from prompting for the developer's real one.
-    args: [ELECTRON_MAIN, `--user-data-dir=${userData}`, '--use-mock-keychain'],
+    args: [main, `--user-data-dir=${userData}`, '--use-mock-keychain'],
     cwd: ELECTRON_CWD,
     env: { ...process.env, NODE_ENV: 'test' },
   });
@@ -196,6 +196,29 @@ test('app launches and window.Electron bridge is available', async () => {
     expect(hasElectronBridge).toBe(true);
   } finally {
     await app.close();
+  }
+});
+
+test('a dev reload signal loads the changed preload in the same window', async () => {
+  const dist = path.dirname(ELECTRON_MAIN);
+  const dir = fs.mkdtempSync(path.join(path.dirname(dist), '.reload-'));
+  const signal = path.join(dir, '.dev-reload');
+  const preload = path.join(dir, 'preload.cjs');
+  let app: ElectronApplication | undefined;
+  try {
+    fs.copyFileSync(ELECTRON_MAIN, path.join(dir, 'main.cjs'));
+    fs.copyFileSync(path.join(dist, 'preload.cjs'), preload);
+    fs.writeFileSync(signal, '0');
+    app = await launchApp(path.join(dir, 'main.cjs'));
+    const page = await getMainPage(app);
+    await expect(page.locator('h1').first()).toHaveText('Electron Platform - Playground');
+
+    fs.appendFileSync(preload, '\nwindow.addEventListener("DOMContentLoaded", () => { document.title = "Updated preload"; });\n');
+    fs.writeFileSync(signal, Date.now().toString());
+    await expect(page).toHaveTitle('Updated preload');
+  } finally {
+    await app?.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

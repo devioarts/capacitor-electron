@@ -27,6 +27,7 @@ describe('writeProjectConfigs', () => {
     expect(config).toContain(`distDir: "www"`);
 
     const builder = read('electron-builder.config.ts');
+    expect(builder).toContain("target: ['deb']");
     expect(builder).toContain(`"www/**/*"`);
     expect(builder).not.toContain(`'dist/**/*'`);
     expect(builder).toContain(`{ from: 'electron', to: '.', filter: ['capacitor.config.json'] }`);

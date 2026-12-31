@@ -428,8 +428,7 @@ describe('cap-electron CLI lifecycle', () => {
     }
   });
 
-  // Process groups and SIGHUP are POSIX only.
-  it.skipIf(process.platform === 'win32')('run reads a config that imports a package and stops the dev server when the terminal closes', async () => {
+  it('run reads imported config, ignores identical builds and stops both dev server and watcher on exit', async () => {
     const root = tempProject();
     const port = await new Promise<number>((done) => {
       const server = createServer().listen(0, '127.0.0.1', () => {
@@ -446,8 +445,8 @@ describe('cap-electron CLI lifecycle', () => {
     // Like a dev server that ignores SIGTERM.
     js('dev.cjs', `require('fs').writeFileSync('dev.pid', String(process.pid)); process.on('SIGTERM', () => {}); require('net').createServer().listen(${port}, '127.0.0.1');`);
     js('electron/build.cjs', "const fs = require('fs'); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/main.cjs', ''); fs.writeFileSync('dist/preload.cjs', '');");
-    js('electron/wait.cjs', 'setTimeout(() => {}, 60000);');
-    js('electron/node_modules/electron/cli.js', "console.log('ELECTRON UP'); setTimeout(() => {}, 60000);");
+    js('electron/wait.cjs', "require('fs').writeFileSync('watch.pid', String(process.pid)); setTimeout(() => {}, 60000);");
+    js('electron/node_modules/electron/cli.js', "console.log('ELECTRON UP'); setInterval(() => { if (require('fs').existsSync('quit')) process.exit(0); }, 100);");
 
     const run = spawn(process.execPath, [join(repoRoot, 'dist', 'cli', 'run.js')], { cwd: root, env: { ...process.env, CAPACITOR_ROOT_DIR: root } });
     let output = '';
@@ -456,13 +455,36 @@ describe('cap-electron CLI lifecycle', () => {
     expect(output).toContain(`Starting dev server (http://127.0.0.1:${port})`);
     const devPid = Number(readFileSync(join(root, 'dev.pid'), 'utf-8'));
 
-    const exited = once(run, 'exit');
-    run.kill('SIGHUP');
-    await exited;
     try {
-      await vi.waitFor(() => expect(() => process.kill(devPid, 0)).toThrow(), 2_000);
+      // The first watch build writes both outputs again after Electron has launched.
+      js('electron/dist/main.cjs', '');
+      js('electron/dist/preload.cjs', '');
+      await new Promise(resolve => setTimeout(resolve, 800));
+      expect(output).not.toContain('Restarting Electron');
+      expect(readFileSync(join(root, 'electron/dist/.dev-reload'), 'utf-8')).toBe('0');
+
+      js('electron/dist/preload.cjs', 'changed');
+      await vi.waitFor(() => expect(output).toContain('reloading renderer'), 3_000);
+      js('electron/dist/main.cjs', 'changed');
+      await vi.waitFor(() => expect(output.match(/ELECTRON UP/g)).toHaveLength(2), 3_000);
+      expect(output.match(/Restarting Electron/g)).toHaveLength(1);
     } finally {
-      try { process.kill(devPid, 'SIGKILL'); } catch { /* already gone */ }
+      const exited = once(run, 'exit');
+      // Windows has no SIGHUP. Let the Electron stub exit like app.quit().
+      if (process.platform === 'win32') js('quit', '');
+      else run.kill('SIGHUP');
+      await exited;
+    }
+    const watchPid = Number(readFileSync(join(root, 'electron', 'watch.pid'), 'utf-8'));
+    const pids = [devPid, watchPid];
+    try {
+      await vi.waitFor(() => {
+        for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow();
+      }, 2_000);
+    } finally {
+      for (const pid of pids) {
+        try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+      }
     }
   }, 30_000);
 });

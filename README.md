@@ -78,7 +78,7 @@ Adds `electron:sync`, `electron:copy` and `electron:open` to your root `package.
 npx cap-electron open
 ```
 
-Starts your Vite dev server (if not already running), builds the Electron app, and launches it in watch mode. Ctrl+C kills everything cleanly.
+Starts your Vite dev server (if not already running), builds the Electron app, and launches it in watch mode. A changed preload reloads the main window. A changed main bundle restarts Electron. Ctrl+C stops the session.
 
 ---
 
@@ -668,7 +668,7 @@ From the project root:
 ```bash
 npx cap-electron build mac    # macOS — x64 + arm64 DMG
 npx cap-electron build win    # Windows — x64 + arm64 NSIS installer
-npx cap-electron build linux  # Linux — x64 + arm64 AppImage
+npx cap-electron build linux  # Linux — x64 + arm64 .deb
 ```
 
 The installers are written to `release/`. Replace the neutral `assets/icon.png`
@@ -681,6 +681,33 @@ See [docs/icons.md](docs/icons.md) for details on window icon vs. bundle icon, p
 For current electron-builder platform and architecture behavior, see the [electron-builder CLI docs](https://www.electron.build/docs/cli/).
 
 ---
+
+## Linux setup
+
+New projects build a `.deb` by default. In existing projects, set `linux.target` to `['deb']` in `electron-builder.config.ts` to switch. Set `homepage` and an author with an email address in the root `package.json`, or supply `linux.maintainer` instead of the author's email. The default Debian installer sets up an AppArmor profile for the installed executable on Ubuntu. Installing a downloaded update requires administrator authorization.
+
+For an optional AppImage, set `linux.target` to `['AppImage']` and set `appImage.executableArgs` to `[]` to omit the default desktop shortcut argument. On systems with restricted user namespaces, AppRun can still add `--no-sandbox`. Packaged Linux apps using `createElectronApp` refuse to start with that switch.
+
+### Development on Ubuntu
+
+If `cap-electron run` reports a sandbox error, install the matching official Electron Linux ZIP for your architecture in a root-owned directory. Verify its SHA-256 against the matching Electron release before extracting. Keep the executable and its parent directories writable only by root. Avoid granting user namespaces to a writable `node_modules` path.
+
+For example, for Electron 45.8.3, save this as `/etc/apparmor.d/dae-electron-45.8.3` as root. Change the version in the paths and profile name when upgrading.
+
+```text
+abi <abi/4.0>,
+include <tunables/global>
+profile dae-electron-45.8.3 /opt/electron/45.8.3/electron flags=(unconfined) {
+  userns,
+}
+```
+
+Load the profile once and select that installation for the development command only.
+
+```bash
+sudo apparmor_parser -r -T /etc/apparmor.d/dae-electron-45.8.3
+ELECTRON_OVERRIDE_DIST_PATH=/opt/electron/45.8.3 npx cap-electron run
+```
 
 ## Adding Electron support to a Capacitor plugin
 

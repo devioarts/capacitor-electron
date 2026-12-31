@@ -5,6 +5,11 @@
 // these Capacitor-specific pieces alongside it — see the template's own
 // comments for the exact call order.
 
+import { app } from 'electron';
+import { existsSync, watchFile } from 'node:fs';
+import { join } from 'node:path';
+import { getMainWindow } from './capacitor-plugin-ipc.js';
+
 // Registers each Capacitor plugin's IPC handlers as a side effect of import —
 // capacitor-plugin-ipc's registerPlugin() only needs `ipcMain` to exist, not
 // app.whenReady() or runtime config, so import-time registration is safe
@@ -25,6 +30,16 @@ import './plugins/network-main.js';
 import './plugins/file-viewer-main.js';
 import './plugins/file-transfer-main.js';
 import './plugins/privacy-screen-main.js';
+
+// Only cap-electron run/open creates this signal next to the development bundle.
+if (!app.isPackaged) {
+  const signal = join(app.getAppPath(), '.dev-reload');
+  if (existsSync(signal)) {
+    watchFile(signal, { interval: 100, persistent: false }, (current, previous) => {
+      if (current.size && current.mtimeMs !== previous.mtimeMs) getMainWindow()?.webContents.reload();
+    });
+  }
+}
 
 export { bootstrapAppIdentity } from './app-identity.js';
 export { setCapacitorRuntimeConfig, getCapacitorRuntimeConfig } from './runtime-config.js';

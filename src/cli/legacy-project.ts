@@ -149,9 +149,9 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     }),
     linux: compact({
       icon: icons.linux,
-      target: [{ target: 'AppImage', arch: ['x64', 'arm64'] }],
+      target: [{ target: 'deb', arch: ['x64', 'arm64'] }],
       category: 'Utility',
-      maintainer: `${author ?? meta.appName} <${email ?? 'maintainer@example.com'}>`,
+      maintainer: email ? `${author ?? meta.appName} <${email}>` : undefined,
       vendor: author ?? meta.appName,
       syncDesktopName: true,
     }),

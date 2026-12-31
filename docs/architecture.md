@@ -141,7 +141,7 @@ When a plugin declares events, the preload tracks listener counts per event type
 
 ---
 
-## Dev mode hot-reload (`cap-electron open`)
+## Dev mode hot-reload (`cap-electron run` and `open`)
 
 ```
 cap-electron open
@@ -152,14 +152,15 @@ cap-electron open
   ├─ 4. Wait for dev server to accept connections
   ├─ 5. Launch Electron → loads dist/main.cjs
   │
-  └─ File watchers on dist/
-       main.cjs changed  → kill + restart Electron process
-       preload.cjs changed → write dist/.dev-reload (timestamp)
-                           → main.ts watches this file → win.webContents.reload()
+  └─ Compare dist/ files after 400 ms without writes
+       unchanged content → no action, including the first watch build
+       main.cjs changed → restart Electron with both new bundles
+       only preload.cjs changed → write dist/.dev-reload (timestamp)
 ```
 
-**Why split restart vs reload?**
-A main-process change (`main.cjs`) requires a full Electron process restart — the Node.js runtime must re-execute. A preload change only requires reloading the renderer web contents because the preload script is re-executed on each page load. Reloading is faster (~100 ms vs ~1 s) and preserves the Electron process, which matters when the main process holds expensive state (native windows, hardware connections).
+The CLI creates `electron/dist/.dev-reload` before launching Electron and removes it on exit. In development the Capacitor main adapter watches that file when present. A signal reloads the current main window with the new preload. The main process and native window stay alive. Packaged apps skip the watcher.
+
+In 0.3 the generated `main.ts` handled the signal. In 1.0 this lives in `@devioarts/capacitor-electron/main`, so existing 1.0 projects need the updated adapter in `electron/` and no changes to their entry point.
 
 ---
 

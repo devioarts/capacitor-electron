@@ -23,6 +23,8 @@ publish: {
 
 See the [electron-builder publish docs](https://www.electron.build/docs/publish/) for S3, generic HTTP server, and other providers.
 
+For the default Linux target, publish the `.deb` files and the matching `latest-linux.yml` (x64) and `latest-linux-arm64.yml` (arm64) from the same build. Use a trusted HTTPS feed. Install the first version from the Debian package. On Ubuntu, `quitAndInstall()` requests administrator authorization before installing the downloaded package and relaunching the app.
+
 ### 2. Enable the updater in `electron.config.ts`
 
 ```typescript

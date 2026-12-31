@@ -1,7 +1,8 @@
 {
   "name": "capacitor-electron-playground",
   "description": "Capacitor Electron Platform — Test Playground",
-  "author": "DevIOArts",
+  "author": "DevIOArts <git@devioarts.com>",
+  "homepage": "https://github.com/devioarts/capacitor-electron",
   "private": true,
   "version": "0.0.0",
   "type": "module",

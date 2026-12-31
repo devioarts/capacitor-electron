@@ -29,6 +29,18 @@ describe('legacyUserDataName', () => {
 });
 
 describe('convertLegacyConfig', () => {
+  it('defaults to deb and preserves explicit Linux targets', () => {
+    expect(convert().builderConfig['linux']).toMatchObject({ target: [{ target: 'deb', arch: ['x64', 'arm64'] }] });
+    const linux = { target: ['AppImage'] };
+    expect(convert({ builder: { linux } }).builderConfig['linux']).toMatchObject(linux);
+  });
+
+  it('leaves the Debian maintainer to electron-builder when the legacy author lacks an email', () => {
+    write('electron/package.json', JSON.stringify({ author: 'Shop' }));
+    const { builderConfig } = convertLegacyConfig(root, {}, { appId: 'cz.example.shop', appName: 'My Shop', webDir: 'www' });
+    expect(builderConfig['linux']).not.toHaveProperty('maintainer');
+  });
+
   it('writes out the 0.3 defaults that decide where data is found', () => {
     const { electronConfig, notes } = convert();
     expect(electronConfig).toEqual({
