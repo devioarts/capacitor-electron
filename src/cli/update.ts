@@ -60,7 +60,6 @@ function findPlugins(): PluginEntry[] {
   const seenPluginClasses = new Set<string>();
 
   for (const name of Object.keys(deps)) {
-    const packageName = assertPackageName(name);
     const depPkgPath = path.join(capacitorRoot, 'node_modules', name, 'package.json');
     if (!fs.existsSync(depPkgPath)) continue;
 
@@ -71,6 +70,9 @@ function findPlugins(): PluginEntry[] {
     if (!electronSrc?.src) continue;
 
     if (typeof electronSrc.src !== 'string') continue;
+
+    // Only plugins: old packages in the same package.json may have names npm no longer allows.
+    const packageName = assertPackageName(name);
 
     const packageRoot = path.join(capacitorRoot, 'node_modules', name);
     const settingsPath = path.join(packageRoot, electronSrc.src, 'dist', 'plugin-settings.js');

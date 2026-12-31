@@ -83,7 +83,9 @@ console.log('[cap-electron] Installing dependencies...');
 try {
   execSync('npm install', { cwd: electronDir, stdio: 'inherit' });
 } catch {
-  console.error('[cap-electron] npm install failed in electron/ — check the output above.');
+  // Otherwise the next run would find electron/ and skip the unfinished platform.
+  fs.rmSync(electronDir, { recursive: true, force: true });
+  console.error('[cap-electron] npm install failed in electron/. Fix the problem above and run the command again.');
   process.exit(1);
 }
 

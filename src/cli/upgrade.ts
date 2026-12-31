@@ -41,7 +41,10 @@ const capacitorRoot = process.env['CAPACITOR_ROOT_DIR']
 
 const electronDir = path.join(capacitorRoot, 'electron');
 const legacy = isLegacyProject(electronDir);
-const includeAll = legacy || process.argv.includes('--all');
+// A conversion stopped after the old files moved away no longer looks like 0.3, but still needs the rest.
+const unfinished = fs.existsSync(path.join(capacitorRoot, BACKUP_DIR))
+  && !fs.existsSync(path.join(capacitorRoot, 'tsconfig.electron.json'));
+const includeAll = legacy || unfinished || process.argv.includes('--all');
 
 async function main(): Promise<void> {
   if (!fs.existsSync(electronDir)) {

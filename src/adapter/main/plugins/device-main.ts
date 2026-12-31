@@ -20,7 +20,10 @@ function readInstallId(): string {
   try {
     const existing = fs.readFileSync(file, 'utf-8').trim();
     if (existing) return existing;
-  } catch { /* first launch */ }
+  } catch (err) {
+    // Only a missing file means first launch; a new id would replace one that can't be read right now.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
 
   const id = randomUUID();
   fs.mkdirSync(dir, { recursive: true });

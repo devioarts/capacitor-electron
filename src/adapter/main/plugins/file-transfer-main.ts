@@ -3,6 +3,10 @@ import { emitPluginEvent, registerPlugin, type AnyRecord, type EventHooks } from
 import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
+import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
+import type { ReadableStream } from 'stream/web';
 import { fileURLToPath } from 'url';
 
 type HeadersRecord = Record<string, string>;
@@ -71,25 +75,25 @@ class FileTransfer {
       return { path: dest };
     }
 
-    await new Promise<void>((resolve, reject) => {
-      const file = fs.createWriteStream(dest);
-      file.on('error', reject);
-      file.on('finish', resolve);
-
-      const reader = res.body!.getReader();
-      const pump = (): void => {
-        reader.read().then(({ done, value }) => {
-          if (done) {
-            file.end();
-            return;
+    // An interrupted download must not replace an existing file or leave half of a new one.
+    const part = `${dest}.${randomUUID()}.part`;
+    try {
+      await pipeline(
+        Readable.fromWeb(res.body as ReadableStream<Uint8Array>),
+        async function* (chunks: AsyncIterable<Uint8Array>) {
+          for await (const chunk of chunks) {
+            transferred += chunk.byteLength;
+            if (progress) emitProgress('download', url, transferred, total);
+            yield chunk;
           }
-          transferred += value.byteLength;
-          if (progress) emitProgress('download', url, transferred, total);
-          file.write(Buffer.from(value), pump);
-        }).catch(reject);
-      };
-      pump();
-    });
+        },
+        fs.createWriteStream(part),
+      );
+      await fsp.rename(part, dest);
+    } catch (err) {
+      await fsp.rm(part, { force: true });
+      throw err;
+    }
 
     return { path: dest };
   }

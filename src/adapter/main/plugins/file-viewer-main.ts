@@ -1,9 +1,11 @@
 // Electron implementation of @capacitor/file-viewer
 import { app, shell } from 'electron';
 import * as fs from 'fs';
+import * as fsp from 'fs/promises';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
+import { getCapacitorRuntimeConfig } from '../runtime-config.js';
 
 function pathFromMaybeFileUrl(value: string): string {
   if (value.startsWith('file://')) return fileURLToPath(value);
@@ -13,7 +15,7 @@ function pathFromMaybeFileUrl(value: string): string {
 function resourcePath(rel: string): string {
   const clean = rel.replace(/^[/\\]+/, '');
   const base = app.isPackaged
-    ? path.join(process.resourcesPath, 'app')
+    ? path.resolve(app.getAppPath(), getCapacitorRuntimeConfig()?.app?.distDir ?? 'dist')
     : path.join(__dirname, '..', 'app');
   const resolved = path.resolve(base, clean);
   if (resolved !== base && !resolved.startsWith(base + path.sep)) {
@@ -51,7 +53,13 @@ class FileViewer {
   }
 
   async openDocumentFromResources(opts: AnyRecord): Promise<void> {
-    await openLocalPath(resourcePath(opts['path'] as string));
+    const file = resourcePath(opts['path'] as string);
+    if (!app.isPackaged) return openLocalPath(file);
+    // Other programs can't read inside app.asar, so they get a copy.
+    const dir = await fsp.mkdtemp(path.join(app.getPath('temp'), 'cap-electron-'));
+    const copy = path.join(dir, path.basename(file));
+    await fsp.writeFile(copy, await fsp.readFile(file));
+    await openLocalPath(copy);
   }
 
   async openDocumentFromUrl(opts: AnyRecord): Promise<void> {

@@ -1,6 +1,6 @@
 // Electron implementation of @capacitor/local-notifications using native Notification objects.
-import { Notification, BrowserWindow, app } from 'electron';
-import { emitPluginEvent, registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
+import { Notification, app } from 'electron';
+import { emitPluginEvent, getMainWindow, registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,7 +54,7 @@ const EVERY_MS: Record<string, number> = {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function focusMainWindow(): void {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = getMainWindow();
   if (!win) return;
   if (win.isMinimized()) win.restore();
   win.show();

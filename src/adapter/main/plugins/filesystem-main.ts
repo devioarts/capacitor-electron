@@ -18,11 +18,24 @@ const DIR_MAP: Record<string, Parameters<typeof app.getPath>[0]> = {
 
 export function resolvePath(filePath: string, directory?: string): string {
   // No directory = absolute path, an intentional desktop-only feature.
-  if (!directory) return path.resolve(filePath);
+  if (!directory) {
+    // path.resolve('') is the working directory: the project in development.
+    if (!filePath) throw new Error('Path is required');
+    return path.resolve(filePath);
+  }
   const base = path.resolve(app.getPath(DIR_MAP[directory] ?? 'userData'));
   const resolved = path.resolve(base, filePath);
   if (resolved !== base && !resolved.startsWith(base + path.sep)) {
     throw new Error(`Path traversal: "${filePath}" escapes the ${directory} directory`);
+  }
+  return resolved;
+}
+
+/** Like resolvePath(), but refuses the directory itself: removing it would take all of Documents or userData. */
+function resolveRemovablePath(filePath: string, directory?: string): string {
+  const resolved = resolvePath(filePath, directory);
+  if (directory && resolved === resolvePath('', directory)) {
+    throw new Error(`The ${directory} directory itself cannot be removed or renamed`);
   }
   return resolved;
 }
@@ -139,7 +152,7 @@ export class Filesystem {
   }
 
   async rmdir(opts: AnyRecord): Promise<void> {
-    const abs = resolvePath(opts['path'] as string, opts['directory'] as string | undefined);
+    const abs = resolveRemovablePath(opts['path'] as string, opts['directory'] as string | undefined);
     const recursive = (opts['recursive'] as boolean | undefined) ?? false;
     try {
       if (recursive) {
@@ -156,10 +169,11 @@ export class Filesystem {
       const entries = await fs.readdir(abs, { withFileTypes: true });
       const files = await Promise.all(entries.map(async e => {
         const ep = path.join(abs, e.name);
-        const st = await fs.stat(ep);
-        return { name: e.name, type: e.isDirectory() ? 'directory' : 'file', size: st.size, mtime: st.mtimeMs, ctime: st.ctimeMs, uri: toUri(ep), path: ep };
+        // One broken link or protected entry (My Music in Windows Documents) must not fail the whole listing.
+        const st = await fs.stat(ep).catch(() => null);
+        return st && { name: e.name, type: st.isDirectory() ? 'directory' : 'file', size: st.size, mtime: st.mtimeMs, ctime: st.ctimeMs, uri: toUri(ep), path: ep };
       }));
-      return { files };
+      return { files: files.filter((file) => file !== null) };
     } catch (e) { return mapError(e, 'readdir'); }
   }
 
@@ -179,7 +193,7 @@ export class Filesystem {
   async rename(opts: AnyRecord): Promise<void> {
     const fromDir = sourceDirectory(opts);
     const toDir   = targetDirectory(opts, fromDir);
-    const from    = resolvePath(opts['from'] as string, fromDir);
+    const from    = resolveRemovablePath(opts['from'] as string, fromDir);
     const to      = resolvePath(opts['to']   as string, toDir);
     try { await fs.rename(from, to); } catch (e) { return mapError(e, 'rename'); }
   }

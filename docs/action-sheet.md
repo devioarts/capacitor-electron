@@ -58,7 +58,8 @@ if (index === 1) console.log('Delete selected');
 
 | Field   | Type     | Description |
 |---------|----------|-------------|
-| `index` | `number` | Zero-based index of the button the user tapped |
+| `index` | `number` | Zero-based index of the button the user tapped. When the dialog is dismissed: the index of the `CANCEL` option, or `-1` without one |
+| `canceled` | `boolean` | `true` when the dialog was dismissed and there is no `CANCEL` option |
 
 ---
 

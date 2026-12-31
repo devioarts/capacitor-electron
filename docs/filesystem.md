@@ -136,7 +136,7 @@ await Filesystem.mkdir({ path, directory?, recursive? });
 await Filesystem.rmdir({ path, directory?, recursive? });
 ```
 
-`recursive: true` → removes the directory and all its contents.
+`recursive: true` → removes the directory and all its contents. The `directory` itself (an empty `path`) is never removed.
 
 ### `readdir(options)`
 
@@ -144,7 +144,7 @@ await Filesystem.rmdir({ path, directory?, recursive? });
 const { files } = await Filesystem.readdir({ path, directory? });
 ```
 
-Each entry in `files` contains:
+Entries that can't be read, such as broken links, are left out. Each entry in `files` contains:
 
 | Field   | Type     | Description |
 |---------|----------|-------------|
@@ -221,7 +221,7 @@ const { type, size, mtime, ctime, uri, path } = await Filesystem.stat({ path, di
 await Filesystem.rename({ from, to, directory?, toDirectory? });
 ```
 
-Renames or moves a file or directory. `directory` is the source directory; `toDirectory` is the destination directory. If `toDirectory` is omitted, the destination uses `directory`. Cross-directory moves work only within the same filesystem volume.
+Renames or moves a file or directory. `directory` is the source directory; `toDirectory` is the destination directory. If `toDirectory` is omitted, the destination uses `directory`. Cross-directory moves work only within the same filesystem volume. The `directory` itself can't be renamed.
 
 ### `copy(options)`
 

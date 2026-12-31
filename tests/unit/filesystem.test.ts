@@ -296,3 +296,29 @@ describe('Filesystem.checkPermissions / requestPermissions', () => {
     expect(await fs.requestPermissions()).toEqual({ publicStorage: 'granted' });
   });
 });
+
+describe('directory roots', () => {
+  it.each([['rmdir', { path: '' }], ['rmdir', { path: '.' }], ['rename', { from: 'x/..', to: 'y' }]] as const)(
+    '%s refuses the directory itself (%j)',
+    async (method, opts) => {
+      realFs.writeFileSync(path.join(tmpDir, 'keep.txt'), 'x');
+      await expect(new Filesystem()[method]({ ...opts, directory: 'DOCUMENTS', recursive: true })).rejects.toThrow('cannot be removed');
+      expect(realFs.existsSync(path.join(tmpDir, 'keep.txt'))).toBe(true);
+    },
+  );
+
+  it('an empty path without a directory is not the working directory', () => {
+    // resolvePath only: rmdir here would delete the working directory if this ever regressed.
+    expect(() => resolvePath('')).toThrow('Path is required');
+  });
+
+  it.skipIf(process.platform === 'win32')('readdir skips a broken link and follows a directory link', async () => {
+    const dir = path.join(tmpDir, 'links');
+    realFs.mkdirSync(path.join(dir, 'real'), { recursive: true });
+    realFs.symlinkSync(path.join(dir, 'missing'), path.join(dir, 'broken'));
+    realFs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'link'));
+    const { files } = await new Filesystem().readdir({ path: dir });
+    expect(files.map((f) => { const { name, type } = f as { name: string; type: string }; return `${name}:${type}`; }).sort())
+      .toEqual(['link:directory', 'real:directory']);
+  });
+});

@@ -10,7 +10,10 @@ import {
 import { emitPluginEvent, registerPlugin, type AnyRecord, type EventHooks } from '../capacitor-plugin-ipc.js';
 
 const WEB_SCHEMES = new Set(['http:', 'https:']);
-const BLOCKED_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:']);
+// Pages in the web view are untrusted: no scripts, local files, network shares or known Windows exploits.
+const BLOCKED_SCHEMES = new Set([
+  'javascript:', 'data:', 'vbscript:', 'file:', 'smb:', 'afp:', 'nfs:', 'ms-msdt:', 'search-ms:',
+]);
 const TOOLBAR_HEIGHT = 44;
 const DEFAULT_PARTITION = 'persist:cap-electron-inappbrowser';
 
@@ -335,13 +338,18 @@ export async function openElectronWebView(opts: AnyRecord, events: BrowserEventN
     };
     activeBrowser = active;
 
+    const page = view.webContents;
     win.contentView.addChildView(view);
     placeView(active);
     win.on('resize', () => placeView(active));
     win.once('closed', () => {
       if (activeBrowser === active) activeBrowser = null;
+      // Electron keeps the page of a closed window running, sound included.
+      if (!page.isDestroyed()) page.close();
       emitPluginEvent(events.plugin, events.closed);
     });
+    // The page called window.close(): view.webContents is gone, so the toolbar has nothing left to control.
+    page.once('destroyed', () => { if (!win.isDestroyed()) win.close(); });
 
     if (toolbarHeight > 0) {
       void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(toolbarHtml(options))}`);

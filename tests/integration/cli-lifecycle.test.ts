@@ -1,10 +1,11 @@
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import { once } from 'events';
 import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { createServer, type AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import { delimiter, dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const cliEntry = join(repoRoot, 'dist', 'cli', 'index.js');
@@ -319,6 +320,39 @@ describe('cap-electron CLI lifecycle', () => {
     expect(readJson(join(root, 'electron', 'package.json'))).toEqual(pkg);
   });
 
+  it('upgrade keeps a copy of an edited main.ts', () => {
+    const root = tempProject();
+    linkElectronPackage(root);
+    const env = { CAPACITOR_CONFIG: JSON.stringify(capacitorConfig()) };
+    const electronDir = join(root, 'electron');
+    const backups = () => readdirSync(electronDir).filter((name) => name.endsWith('.bak'));
+    writeFileSync(join(electronDir, 'main.ts'), '// my code');
+
+    runCli(root, ['upgrade'], env);
+    runCli(root, ['upgrade'], env);
+    expect(backups()).toHaveLength(1);
+    expect(readFileSync(join(electronDir, backups()[0]), 'utf-8')).toBe('// my code');
+  });
+
+  it('update accepts dependencies with names npm no longer allows', () => {
+    const root = tempProject();
+    writeJson(join(root, 'package.json'), { name: 'root-app', version: '1.0.0', dependencies: { JSONStream: '1.3.5' } });
+    mkdirSync(join(root, 'node_modules', 'JSONStream'), { recursive: true });
+    writeJson(join(root, 'node_modules', 'JSONStream', 'package.json'), { name: 'JSONStream' });
+    expect(runCli(root, ['update'], { CAPACITOR_CONFIG: JSON.stringify(capacitorConfig()) })).toContain('No plugins found');
+  });
+
+  it.skipIf(process.platform === 'win32')('add can be repeated after a failed npm install', () => {
+    const root = tempProject();
+    rmSync(join(root, 'electron'), { recursive: true });
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'npm'), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(bin, 'npm'), 0o755);
+    const env = { PATH: `${bin}${delimiter}${process.env['PATH']}`, CAPACITOR_CONFIG: JSON.stringify(capacitorConfig()) };
+    for (let i = 0; i < 2; i++) expect(() => runCli(root, ['add'], env)).toThrow(/npm install failed/);
+  });
+
   // The stub npm is a shell script.
   it.skipIf(process.platform === 'win32')('upgrade converts a 0.3 project, also after a failed npm install', () => {
     const root = tempProject();
@@ -358,7 +392,10 @@ describe('cap-electron CLI lifecycle', () => {
 
     const config = readFileSync(join(root, 'electron.config.ts'), 'utf-8');
     const files = readdirSync(backup, { recursive: true });
+    // As if it was stopped right after the old files moved away.
+    rmSync(join(root, 'tsconfig.electron.json'));
     runCli(root, ['upgrade'], env);
+    expect(existsSync(join(root, 'tsconfig.electron.json'))).toBe(true);
     expect(readFileSync(join(root, 'electron.config.ts'), 'utf-8')).toBe(config);
     expect(readdirSync(backup, { recursive: true })).toEqual(files);
   });
@@ -367,24 +404,65 @@ describe('cap-electron CLI lifecycle', () => {
     const parent = tempProject();
     const root = join(parent, '$(touch pwned)a.b');
     const lookalike = join(parent, '$(touch pwned)aXb');
+    const sibling = `${root}-two`;
     mkdirSync(join(root, 'electron'), { recursive: true });
 
     const sleepers: ChildProcess[] = [];
     try {
-      for (const dir of [root, lookalike]) {
+      for (const dir of [root, lookalike, sibling]) {
         const child = spawn(process.execPath, ['-e', 'console.log(1);setTimeout(() => {}, 60000)', dir]);
         sleepers.push(child);
         await once(child.stdout, 'data');
       }
-      const [target, other] = sleepers;
+      // An editor or viewer with a project file open.
+      if (process.platform !== 'win32') sleepers.push(spawn('tail', ['-f', '/dev/null', join(root, 'notes.txt')], { stdio: 'ignore' }));
+      const [target, ...others] = sleepers;
       const exited = once(target, 'exit');
 
       expect(runCli(root, ['kill'])).toContain(`killed pid ${target.pid}`);
       await exited;
-      expect(other.exitCode ?? other.signalCode).toBeNull();
+      for (const other of others) expect(other.exitCode ?? other.signalCode).toBeNull();
       expect(existsSync(join(root, 'pwned'))).toBe(false);
     } finally {
       for (const child of sleepers) child.kill('SIGKILL');
     }
   });
+
+  // Process groups and SIGHUP are POSIX only.
+  it.skipIf(process.platform === 'win32')('run reads a config that imports a package and stops the dev server when the terminal closes', async () => {
+    const root = tempProject();
+    const port = await new Promise<number>((done) => {
+      const server = createServer().listen(0, '127.0.0.1', () => {
+        const { port: free } = server.address() as AddressInfo;
+        server.close(() => done(free));
+      });
+    });
+    const js = (file: string, code: string) => { mkdirSync(dirname(join(root, file)), { recursive: true }); writeFileSync(join(root, file), code); };
+    writeJson(join(root, 'package.json'), { name: 'app', scripts: { dev: 'node dev.cjs' } });
+    writeJson(join(root, 'electron', 'package.json'), { name: 'app', scripts: { build: 'node build.cjs', watch: 'node wait.cjs' } });
+    js('node_modules/envy/package.json', '{"name":"envy","type":"module","main":"index.js"}');
+    js('node_modules/envy/index.js', `export const port = ${port};`);
+    js('electron.config.ts', "import { port } from 'envy'; export default { dev: { url: `http://127.0.0.1:${port}` } };");
+    // Like a dev server that ignores SIGTERM.
+    js('dev.cjs', `require('fs').writeFileSync('dev.pid', String(process.pid)); process.on('SIGTERM', () => {}); require('net').createServer().listen(${port}, '127.0.0.1');`);
+    js('electron/build.cjs', "const fs = require('fs'); fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/main.cjs', ''); fs.writeFileSync('dist/preload.cjs', '');");
+    js('electron/wait.cjs', 'setTimeout(() => {}, 60000);');
+    js('electron/node_modules/electron/cli.js', "console.log('ELECTRON UP'); setTimeout(() => {}, 60000);");
+
+    const run = spawn(process.execPath, [join(repoRoot, 'dist', 'cli', 'run.js')], { cwd: root, env: { ...process.env, CAPACITOR_ROOT_DIR: root } });
+    let output = '';
+    run.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+    await vi.waitFor(() => expect(output).toContain('ELECTRON UP'), 20_000);
+    expect(output).toContain(`Starting dev server (http://127.0.0.1:${port})`);
+    const devPid = Number(readFileSync(join(root, 'dev.pid'), 'utf-8'));
+
+    const exited = once(run, 'exit');
+    run.kill('SIGHUP');
+    await exited;
+    try {
+      await vi.waitFor(() => expect(() => process.kill(devPid, 0)).toThrow(), 2_000);
+    } finally {
+      try { process.kill(devPid, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  }, 30_000);
 });

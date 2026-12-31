@@ -29,21 +29,28 @@ if (os.platform() === 'win32') {
   killUnix();
 }
 
+// A Node/Electron process that mentions this project's path, or an executable from inside the
+// project. An editor with a project file open, or a sibling folder whose name only starts the
+// same (app, app-two), is not ours to kill.
+function isProjectProcess(command: string): boolean {
+  if (command.startsWith(`${capacitorRoot}/`)) return true;
+  const escaped = capacitorRoot.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return /^(?:.*?\/)?(?:node|bun|electron)\s/i.test(command)
+    && new RegExp(`[\\s"'=]${escaped}(?:[/\\s"']|$)`).test(command);
+}
+
 function killUnix(): void {
   let raw = '';
   try {
-    // pgrep takes a regex, so the path is escaped to match literally.
-    const pattern = capacitorRoot.replace(/[.[{()*+?^$|\\]/g, '\\$&');
-    raw = execFileSync('pgrep', ['-f', '--', pattern], { encoding: 'utf-8' });
-  } catch {
-    // pgrep exits with code 1 when no matches — that's fine
-  }
+    raw = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 });
+  } catch { /* handled below as no matches */ }
 
   const pids = raw
-    .trim()
     .split('\n')
-    .map(Number)
-    .filter((pid) => pid > 0 && !ownPids.includes(pid) && !isNaN(pid));
+    .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
+    .filter((match) => match !== null && isProjectProcess(match[2]))
+    .map((match) => Number(match[1]))
+    .filter((pid) => !ownPids.includes(pid));
 
   if (pids.length === 0) {
     console.log('[cap-electron] No matching processes found.');
@@ -79,11 +86,15 @@ function killWindows(): void {
       `
 $Root = $env:CAP_ELECTRON_KILL_ROOT
 $CurrentPid = $PID
+$Inside = $Root + '\\'
+$Mentions = '(^|[\\s\\x22\\x27=])' + [regex]::Escape($Root) + '([\\\\/\\s\\x22\\x27]|$)'
 Get-CimInstance Win32_Process |
   Where-Object {
-    $_.CommandLine -and
     $_.ProcessId -ne $CurrentPid -and
-    $_.CommandLine.IndexOf($Root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+    (
+      ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($Inside, [System.StringComparison]::OrdinalIgnoreCase)) -or
+      ($_.Name -match '^(node|bun|electron)\\.exe$' -and $_.CommandLine -match $Mentions)
+    )
   } |
   ForEach-Object { $_.ProcessId }
 `.trim(),

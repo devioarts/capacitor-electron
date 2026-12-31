@@ -6,7 +6,6 @@
 // run needs the dev server URL before Electron even starts).
 import * as esbuild from 'esbuild';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -24,7 +23,8 @@ export async function loadElectronConfig(root: string): Promise<Record<string, u
   const configPath = findElectronConfigFile(root);
   if (!configPath) return {};
 
-  const outfile = path.join(os.tmpdir(), `cap-electron-config.${process.pid}.${Date.now()}.mjs`);
+  // Inside the project, so that packages the config imports resolve from its node_modules.
+  const outfile = path.join(root, 'node_modules', '.dae', `cap-electron-config.${process.pid}.${Date.now()}.mjs`);
   await esbuild.build({
     entryPoints: [configPath],
     outfile,

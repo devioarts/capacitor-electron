@@ -30,4 +30,6 @@ await FileTransfer.downloadFile({
 
 `path` should be an absolute path or `file://` URL. Use `Filesystem.getUri()` first when you want Capacitor-style directory resolution.
 
+A download is written to a temporary `.part` file next to the target and replaces the target only when it is complete.
+
 Supported on macOS, Windows, and Linux. See [platform-support.md](platform-support.md).

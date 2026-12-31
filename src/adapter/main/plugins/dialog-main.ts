@@ -1,10 +1,6 @@
 // Electron implementation of @capacitor/dialog
-import { dialog, BrowserWindow } from 'electron';
-import { registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
-
-function mainWindow(): BrowserWindow | null {
-  return BrowserWindow.getAllWindows()[0] ?? null;
-}
+import { dialog } from 'electron';
+import { getMainWindow, registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
 
 /**
  * Electron implementation of the Capacitor Dialog plugin.
@@ -19,7 +15,7 @@ class Dialog {
     const message     = (opts['message']     as string | undefined) ?? '';
     const buttonTitle = (opts['buttonTitle'] as string | undefined) ?? 'OK';
 
-    const win  = mainWindow();
+    const win  = getMainWindow();
     const base = { type: 'info' as const, title, message, buttons: [buttonTitle] };
     if (win) await dialog.showMessageBox(win, base);
     else await dialog.showMessageBox(base);
@@ -31,7 +27,7 @@ class Dialog {
     const okButtonTitle    = (opts['okButtonTitle']    as string | undefined) ?? 'OK';
     const cancelButtonTitle = (opts['cancelButtonTitle'] as string | undefined) ?? 'Cancel';
 
-    const win  = mainWindow();
+    const win  = getMainWindow();
     const base = {
       type:      'question' as const,
       title,

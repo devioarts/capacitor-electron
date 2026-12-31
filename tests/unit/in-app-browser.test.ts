@@ -154,6 +154,10 @@ describe('canOpenExternal', () => {
     expect(canOpenExternal('vbscript:MsgBox(1)')).toBe(false);
   });
 
+  it.each(['file:///Applications/Calculator.app', 'smb://host/share', 'ms-msdt:/id', 'search-ms:query=x'])('blocks %s', (url) => {
+    expect(canOpenExternal(url)).toBe(false);
+  });
+
   it('returns false for invalid (unparseable) URL', () => {
     expect(canOpenExternal('not a url')).toBe(false);
   });

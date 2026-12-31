@@ -113,7 +113,10 @@ class Preferences {
   async set(opts: AnyRecord): Promise<void> {
     assertEnabled();
     const store = getStore();
-    store.map.set(opts['key'] as string, opts['value'] as string);
+    const value = opts['value'];
+    // Like localStorage on the web: only strings survive a restart, see getStore().
+    // oxlint-disable-next-line typescript/no-base-to-string
+    store.map.set(opts['key'] as string, (value == null ? value : String(value)) as string);
     await persist(store);
   }
 

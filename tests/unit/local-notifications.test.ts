@@ -6,6 +6,7 @@ import { vi, describe, it, expect, beforeAll, beforeEach, afterEach } from 'vite
 // Use the shared electron alias mock and spy on Notification prototype.
 // local-notifications-main.ts imports 'electron' → resolves to the same alias.
 import * as ElectronMock from '../../tests/__mocks__/electron.js';
+import { setMainWindow } from '../../src/adapter/main/capacitor-plugin-ipc.js';
 
 // ── Module import (dynamic because top-level registerPlugin + app.on) ──────────
 
@@ -310,9 +311,12 @@ describe('registerActionTypes', () => {
     setPlatform('darwin');
     send.mockClear();
     win.focus.mockClear();
-    vi.spyOn(ElectronMock.BrowserWindow, 'getAllWindows').mockReturnValue([win] as never);
+    // Electron lists the newest window first; clicks must still go to the main one.
+    const newer = { ...win, focus: vi.fn(), webContents: { send: vi.fn() } };
+    vi.spyOn(ElectronMock.BrowserWindow, 'getAllWindows').mockReturnValue([newer, win] as never);
+    setMainWindow(win as never);
   });
-  afterEach(() => setPlatform(platform));
+  afterEach(() => { setPlatform(platform); setMainWindow(null); });
 
   const showChat = async (): Promise<ElectronMock.Notification> => {
     const ln = new LocalNotifications();

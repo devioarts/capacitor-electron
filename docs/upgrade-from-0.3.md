@@ -42,7 +42,7 @@ The files in `electron-0.3-backup/src/user/` have a counterpart in `electron/`. 
 | `src/user/plugins-main-user.ts` | `capacitor-plugins/user/main.ts` | Import `registerPlugin` from `@devioarts/capacitor-electron/main` |
 | `src/user/plugins-preload-user.ts` | `capacitor-plugins/user/preload.ts` | Nothing |
 
-Changes made directly in `electron/main.ts` or `electron/preload.ts` belong in `user/main-user.ts` or in a plugin. `upgrade` overwrites both files.
+Changes made directly in `electron/main.ts` or `electron/preload.ts` belong in `user/main-user.ts` or in a plugin. `upgrade` replaces both files and keeps a changed version as `<file>.<timestamp>.bak`.
 
 ## Data of installed apps
 

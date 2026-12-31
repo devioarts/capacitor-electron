@@ -1,6 +1,6 @@
 // Main-process provider for renderer-side switches that choose native vs web Capacitor implementations.
 import { app } from 'electron';
-import { resolveAppProtocolConfig, trustedIpcOn } from '@devioarts/electron/main';
+import { resolveAppProtocolConfig, trustedIpcOnSync } from '@devioarts/electron/main';
 import { createCapacitorFileProtocolRoots, createCapacitorFileSrcMappings } from '../capacitor-protocol.js';
 import { getCapacitorRuntimeConfig } from '../runtime-config.js';
 
@@ -40,10 +40,6 @@ function getCapacitorFileSrcConfig(): CapacitorFileSrcConfig {
   };
 }
 
-trustedIpcOn('CapElectron-getBuiltinCapacitorConfig', (event) => {
-  event.returnValue = getBuiltinCapacitorConfig();
-});
-
-trustedIpcOn('CapElectron-getCapacitorFileSrcConfig', (event) => {
-  event.returnValue = getCapacitorFileSrcConfig();
-});
+// The preload calls these with sendSync(), which freezes the page unless every call gets an answer.
+trustedIpcOnSync('CapElectron-getBuiltinCapacitorConfig', getBuiltinCapacitorConfig);
+trustedIpcOnSync('CapElectron-getCapacitorFileSrcConfig', getCapacitorFileSrcConfig);

@@ -37,7 +37,7 @@ const { url: devUrl, host, port } = await readDevUrl();
 const children: ChildProcess[] = [];
 const watchers: fs.FSWatcher[] = [];
 let devServerOurs = false; // true = we started it, false = it was already running
-let cleaningUp = false;
+let cleanupPromise: Promise<void> | null = null;
 
 // Kill entire process group (pid < 0) so grandchildren (esbuild, vite) die too.
 // Windows cannot signal POSIX process groups, so use taskkill /T there instead.
@@ -61,10 +61,14 @@ function isAlive(child: ChildProcess): boolean {
   try { process.kill(child.pid, 0); return true; } catch { return false; }
 }
 
-async function cleanup(): Promise<void> {
-  if (cleaningUp) return;
-  cleaningUp = true;
+// Stopping Electron triggers a second exitCleanly(); it has to wait for the same cleanup,
+// or the process exits before a dev server that ignores SIGTERM gets SIGKILL.
+function cleanup(): Promise<void> {
+  cleanupPromise ??= stopChildren();
+  return cleanupPromise;
+}
 
+async function stopChildren(): Promise<void> {
   for (const w of watchers) try { w.close(); } catch { /* ignore */ }
   try { fs.rmSync(path.join(electronDir, 'dist', '.dev-reload'), { force: true }); } catch { /* ignore */ }
 
@@ -94,6 +98,8 @@ async function exitCleanly(code: number): Promise<never> {
 
 process.on('SIGINT',  () => { void exitCleanly(0); });
 process.on('SIGTERM', () => { void exitCleanly(0); });
+// Closing the terminal window; the children run in their own process groups and don't get it.
+process.on('SIGHUP',  () => { void exitCleanly(0); });
 
 function quoteWindowsArg(value: string): string {
   if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value;
@@ -169,6 +175,9 @@ function spawnGroup(cmd: string, args: string[], cwd: string, env: NodeJS.Proces
   return child;
 }
 
+// Before anything starts: it exits when Electron is missing.
+const electronCli = findElectronCli(electronDir, capacitorRoot);
+
 // ── 1. Dev server ─────────────────────────────────────────────────────────────
 
 const pm = detectPackageManager(capacitorRoot);
@@ -200,8 +209,6 @@ if (!devRunning) {
 }
 
 // ── 4. Launch Electron ────────────────────────────────────────────────────────
-
-const electronCli = findElectronCli(electronDir, capacitorRoot);
 
 // Create the reload-signal file before Electron starts so main.ts can watch it immediately.
 const reloadSignal = path.join(electronDir, 'dist', '.dev-reload');

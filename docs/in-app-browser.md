@@ -188,6 +188,8 @@ Events are emitted for `openInWebView()` only.
 | `browserPageLoaded` | none | Embedded page `did-finish-load` |
 | `browserPageNavigationCompleted` | `{ url }` | Embedded page navigation |
 
+Links in the web view to `file:`, `smb:`, `afp:`, `nfs:`, `ms-msdt:` and `search-ms:` are blocked. The window closes when its page calls `window.close()`.
+
 `openInExternalBrowser()` and `openInSystemBrowser()` use `shell.openExternal()`, so Electron cannot observe page load or close events for them.
 
 ---

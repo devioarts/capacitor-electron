@@ -54,7 +54,7 @@ await Preferences.remove({ key: 'theme' });
 await Preferences.set({ key: string, value: string });
 ```
 
-Stores a string value. The store is persisted to disk after each write.
+Stores a string value; other types are converted to a string. The store is persisted to disk after each write.
 
 ### `get(options)`
 

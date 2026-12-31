@@ -54,6 +54,16 @@ function inject(source: string, injections: Record<string, string>, fileLabel: s
   return result;
 }
 
+// The template calls these files "owned by your app", so a replaced version is kept next to the new one.
+function replaceFile(file: string, content: string): void {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf-8') !== content) {
+    const backup = `${file}.${Date.now()}.bak`;
+    fs.copyFileSync(file, backup);
+    console.log(`  backup   ${path.basename(backup)} (move your changes to electron/user/, then delete it)`);
+  }
+  fs.writeFileSync(file, content);
+}
+
 /**
  * Copies main.ts/preload.ts from @devioarts/electron's own installed
  * templates/electron/ into electronDir, with Capacitor's marker-based
@@ -64,6 +74,8 @@ export function sourceAndInjectMainPreload(pkgTemplatesElectronDir: string, elec
   const mainSrc = fs.readFileSync(path.join(pkgTemplatesElectronDir, 'main.ts'), 'utf-8');
   const preloadSrc = fs.readFileSync(path.join(pkgTemplatesElectronDir, 'preload.ts'), 'utf-8');
 
-  fs.writeFileSync(path.join(electronDir, 'main.ts'), inject(mainSrc, MAIN_INJECTIONS, 'main.ts'));
-  fs.writeFileSync(path.join(electronDir, 'preload.ts'), inject(preloadSrc, PRELOAD_INJECTIONS, 'preload.ts'));
+  const main = inject(mainSrc, MAIN_INJECTIONS, 'main.ts');
+  const preload = inject(preloadSrc, PRELOAD_INJECTIONS, 'preload.ts');
+  replaceFile(path.join(electronDir, 'main.ts'), main);
+  replaceFile(path.join(electronDir, 'preload.ts'), preload);
 }
