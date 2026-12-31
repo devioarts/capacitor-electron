@@ -188,6 +188,8 @@ test('app launches and window.Electron bridge is available', async () => {
   const app = await launchApp();
   try {
     const page = await getMainPage(app);
+    // The bridge exists on any page, so check that the playground itself has rendered.
+    await expect(page.locator('h1').first()).toHaveText('Electron Platform - Playground');
     const hasElectronBridge = await page.evaluate(
       () => typeof (window as unknown as { Electron: unknown }).Electron !== 'undefined',
     );
