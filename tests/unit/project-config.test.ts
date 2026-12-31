@@ -22,13 +22,16 @@ describe('writeProjectConfigs', () => {
     const config = read('electron.config.ts');
     expect(config).toContain(`appId: "cz.example.shop"`);
     expect(config).toContain(`appName: ${JSON.stringify(meta.appName)}`);
-    expect(config).toContain(`loadMode: 'protocol'`);
+    expect(config).toContain(`loadMode: 'protocol',\n    protocol: { scheme: 'capacitor-electron' },`);
     expect(config).toContain(`distDir: "www"`);
 
     const builder = read('electron-builder.config.ts');
     expect(builder).toContain(`"www/**/*"`);
     expect(builder).not.toContain(`'dist/**/*'`);
     expect(builder).toContain(`{ from: 'electron', to: '.', filter: ['capacitor.config.json'] }`);
+    // Plugins load files from their own package at runtime.
+    expect(builder).not.toContain('!node_modules');
+    expect(builder).toContain(`'assets/**/*',`);
   });
 
   it('keeps existing configs unless told to overwrite', () => {

@@ -10,16 +10,8 @@ hidden and appears atomically when the splash closes — users never see a parti
 ### 1. Add an image
 
 Place a splash image in the project, for example `assets/splash.png`.
-Image paths are relative to the project root. Add the folder to `files` in
-`electron-builder.config.ts` so the packaged app contains it:
-
-```typescript
-// electron-builder.config.ts
-files: [
-  // ...the generated entries
-  'assets/**/*',
-],
-```
+Image paths are relative to the project root. The packaged app contains everything in `assets/`; if
+your images are elsewhere, add their folder to `files` in `electron-builder.config.ts`.
 
 Supported formats: PNG, JPEG, WebP, GIF, SVG. The image is loaded directly from disk —
 no base64 encoding — so even a multi-megabyte file displays instantly.

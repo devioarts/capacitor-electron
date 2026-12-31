@@ -26,14 +26,20 @@ export function adaptElectronConfig(source: string, meta: AppMeta): string {
   return replaceAll(source, [
     [`appId: 'com.example.app'`, `appId: ${JSON.stringify(meta.appId)}`],
     [`appName: 'My App'`, `appName: ${JSON.stringify(meta.appName)}`],
-    // Capacitor web builds use absolute asset paths, which file:// cannot load.
-    [`loadMode: 'file',`, `loadMode: 'protocol',\n    protocol: { scheme: 'capacitor-electron' },`],
+    // The Capacitor adapter serves the app and its files from its own scheme.
+    [`loadMode: 'protocol',`, `loadMode: 'protocol',\n    protocol: { scheme: 'capacitor-electron' },`],
     [`distDir: 'dist'`, `distDir: ${JSON.stringify(normalizeWebDir(meta.webDir))}`],
   ], 'electron.config.ts');
 }
 
 export function adaptBuilderConfig(source: string, meta: AppMeta): string {
-  return replaceAll(source, [
+  // Capacitor plugins may load files from their own package at runtime (e.g. SQLite's
+  // worker), so unlike a plain @devioarts/electron app this one must ship node_modules.
+  const withNodeModules = source.replace(/(?:^ *\/\/.*\n)*^ *'!node_modules\/\*\*\/\*',\n/m, '');
+  if (withNodeModules.includes('!node_modules')) {
+    throw new Error("electron-builder.config.ts: could not remove the node_modules exclusion — @devioarts/electron's template may have changed.");
+  }
+  return replaceAll(withNodeModules, [
     [`'dist/**/*',`, [
       `${JSON.stringify(`${normalizeWebDir(meta.webDir)}/**/*`)},`,
       `    // Plugins read their capacitor.config sections from this file at runtime.`,

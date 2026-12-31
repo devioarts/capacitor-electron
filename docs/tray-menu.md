@@ -135,16 +135,8 @@ When `minimizeToTray: true`:
 - **Windows / Linux** — use a PNG (typically 16×16 or 32×32 px)
 - **macOS** — use a template image: a monochrome PNG named `tray.png` with a `tray@2x.png` at 2× the size. macOS automatically applies the correct color for light/dark mode when the image is a template image (transparent background, black shapes)
 
-Image paths are relative to the project root. Add the folder to `files` in
-`electron-builder.config.ts` so the packaged app contains it:
-
-```typescript
-// electron-builder.config.ts
-files: [
-  // ...the generated entries
-  'assets/**/*',
-],
-```
+Image paths are relative to the project root. The packaged app contains everything in `assets/`; if
+your images are elsewhere, add their folder to `files` in `electron-builder.config.ts`.
 
 ---
 

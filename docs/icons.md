@@ -19,16 +19,8 @@ browserWindow: {
 },
 ```
 
-Image paths are relative to the project root. Add the folder to `files` in
-`electron-builder.config.ts` so the packaged app contains it:
-
-```typescript
-// electron-builder.config.ts
-files: [
-  // ...the generated entries
-  'assets/**/*',
-],
-```
+Image paths are relative to the project root. The packaged app contains everything in `assets/`; if
+your images are elsewhere, add their folder to `files` in `electron-builder.config.ts`.
 
 **Platform behavior:**
 - **Windows** — shown in the window title bar and taskbar button
