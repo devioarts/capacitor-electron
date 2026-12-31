@@ -80,7 +80,7 @@ Electron uses these upstream `WebViewOptions`:
 | `leftToRight` | Places navigation controls before close |
 | `customWebViewUserAgent` | Sets the embedded page user agent |
 | `clearCache` | Clears the selected Electron session cache before opening |
-| `clearSessionCache` | Clears cookies/storage/cache before opening |
+| `clearSessionCache` | Clears the selected Electron session's cookies/storage/cache before opening |
 
 Mobile-only `android.*` and `iOS.*` options are accepted but ignored unless they have a direct Electron equivalent above.
 
@@ -136,7 +136,7 @@ electron: {
 
 When `electron.window.modal` is `true`, Capacitor Electron uses the focused app window as the modal parent when one is available.
 
-Use `electron.session.partition` for controlled session selection.
+Without `electron.session.partition`, embedded pages use a persistent session of their own (`persist:cap-electron-inappbrowser`), shared by `InAppBrowser` and `Browser`. It is never the app's main session: cookies and logins are not shared with your app, and `clearCache`, `clearSessionCache`, and `permissions.allowed` cannot affect the main window. Set `partition` to choose a different session.
 
 Embedded pages run with an explicit deny-by-default permission policy. This is
 applied to the selected session on every `openInWebView()` call, including

@@ -91,7 +91,7 @@ Closes the active Electron browser window.
 | `browserFinished` | Emitted when the Electron browser window closes |
 | `browserPageLoaded` | Emitted when the embedded page fires `did-finish-load` |
 
-The `Browser` plugin uses the same internal Electron WebView backend as `InAppBrowser.openInWebView()`, but only maps Capacitor Browser's own `OpenOptions`.
+The `Browser` plugin uses the same internal Electron WebView backend as `InAppBrowser.openInWebView()`, but only maps Capacitor Browser's own `OpenOptions`. Pages run in a persistent session separate from your app's main window, so cookies and logins are not shared with it.
 
 ---
 

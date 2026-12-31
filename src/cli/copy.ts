@@ -31,7 +31,21 @@ if (!fs.existsSync(webDir)) {
   process.exit(1);
 }
 
+// electron/app is deleted before copying, so a web dir that contains electron/ or
+// lies inside electron/app would destroy the build or copy the project into itself.
 const appDir = path.join(electronDir, 'app');
+const realWebDir = fs.realpathSync(webDir);
+const realElectronDir = fs.realpathSync(electronDir);
+if (isInside(realElectronDir, realWebDir) || isInside(realWebDir, path.join(realElectronDir, 'app'))) {
+  console.error(`\x1b[1;31m[cap-electron] invalid webDir: ${webDir} overlaps with ${electronDir}\x1b[0m`);
+  process.exit(1);
+}
+// Same requirement as Capacitor's own copy; keeps a mistyped path out of the app bundle.
+if (!fs.existsSync(path.join(webDir, 'index.html'))) {
+  console.error(`\x1b[1;31m[cap-electron] web dir must contain index.html: ${webDir}\x1b[0m`);
+  process.exit(1);
+}
+
 console.log(`[cap-electron] Copying web assets: ${path.relative(capacitorRoot, webDir)} → electron/app`);
 
 try {
@@ -49,6 +63,11 @@ const elapsed = (performance.now() - start).toFixed(2);
 console.log(`\x1b[1;32m✔ copy electron in ${elapsed}ms\x1b[0m`);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+function isInside(child: string, parent: string): boolean {
+  const rel = path.relative(parent, child);
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
 
 function getWebDir(): string {
   if (process.env['CAPACITOR_WEB_DIR']) return process.env['CAPACITOR_WEB_DIR'];

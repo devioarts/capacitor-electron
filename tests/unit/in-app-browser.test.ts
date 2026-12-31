@@ -57,13 +57,15 @@ vi.mock('electron', () => ({
     setBounds() {}
   },
   shell: { openExternal: async () => {} },
-  session: {
-    defaultSession: mockSession(),
-    fromPartition: (_: string) => mockSession(),
-  },
+  session: (() => {
+    const defaultSession = mockSession();
+    // Like Electron, a bare 'persist:' resolves to the default session.
+    return { defaultSession, fromPartition: vi.fn((p: string) => (p === 'persist:' ? defaultSession : mockSession())) };
+  })(),
   ipcMain: { handle: vi.fn(), on: vi.fn() },
 }));
 
+import { session } from 'electron';
 import {
   parseWebUrl,
   canOpenExternal,
@@ -190,6 +192,26 @@ describe('permission policy', () => {
     const callback = vi.fn();
     requestHandler({}, 'media', callback);
     expect(callback).toHaveBeenCalledWith(false);
+  });
+
+  it.each([undefined, '', 'persist:'])('never touches the app session when partition is %j', async (partition) => {
+    createdSessions.length = 0;
+    await openElectronWebView({
+      url: 'https://example.com',
+      options: {
+        clearCache: true,
+        clearSessionCache: true,
+        electron: { session: { partition }, permissions: { allowed: ['media'] } },
+      },
+    }, { plugin: 'InAppBrowser', closed: 'browserClosed', loaded: 'browserPageLoaded' });
+
+    const { defaultSession, fromPartition } = session as unknown as {
+      defaultSession: ReturnType<typeof mockSession>;
+      fromPartition: ReturnType<typeof vi.fn>;
+    };
+    expect(fromPartition).toHaveBeenLastCalledWith('persist:cap-electron-inappbrowser');
+    expect(createdSessions[0].clearData).toHaveBeenCalledTimes(1);
+    for (const method of Object.values(defaultSession)) expect(method).not.toHaveBeenCalled();
   });
 
   it('allows explicitly configured InAppBrowser permissions', async () => {

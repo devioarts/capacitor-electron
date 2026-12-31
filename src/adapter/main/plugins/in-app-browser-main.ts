@@ -12,6 +12,7 @@ import { emitPluginEvent, registerPlugin, type AnyRecord, type EventHooks } from
 const WEB_SCHEMES = new Set(['http:', 'https:']);
 const BLOCKED_SCHEMES = new Set(['javascript:', 'data:', 'vbscript:']);
 const TOOLBAR_HEIGHT = 44;
+const DEFAULT_PARTITION = 'persist:cap-electron-inappbrowser';
 
 type ToolbarPosition = 0 | 1;
 type ElectronInAppBrowserOptions = {
@@ -160,15 +161,17 @@ function electronOptions(options: WebViewOptions): ElectronInAppBrowserOptions {
 
 function browserSession(options: WebViewOptions): Session {
   const electron = electronOptions(options);
-  const partition = stringValue(electron.session?.partition, 120);
-  return partition ? session.fromPartition(partition) : session.defaultSession;
+  const ses = session.fromPartition(stringValue(electron.session?.partition, 120) ?? DEFAULT_PARTITION);
+  // Never the app's own session: clearing storage or granting permissions here
+  // would hit the main window too. Electron resolves a bare 'persist:' to it.
+  return ses === session.defaultSession ? session.fromPartition(DEFAULT_PARTITION) : ses;
 }
 
 async function prepareSession(ses: Session, options: WebViewOptions): Promise<void> {
   const electron = electronOptions(options);
   const allowedPermissions = normalizeAllowedPermissions(electron.permissions?.allowed);
-  // InAppBrowser hosts untrusted web content, often in a custom partition that
-  // does not inherit the main app window's permission handler. Install an
+  // InAppBrowser hosts untrusted web content in its own partition, which does
+  // not inherit the main app window's permission handler. Install an
   // explicit deny-by-default policy on every open; projects opt in per call via
   // options.electron.permissions.allowed (for example ['media']).
   ses.setPermissionRequestHandler((_wc, permission, callback) => {

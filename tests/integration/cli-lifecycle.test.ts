@@ -1,4 +1,5 @@
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync, type ChildProcess } from 'child_process';
+import { once } from 'events';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
@@ -264,5 +265,53 @@ describe('cap-electron CLI lifecycle', () => {
     expect(output).toContain('update electron');
     expect(existsSync(join(root, 'electron', 'capacitor.config.json'))).toBe(true);
     expect(existsSync(join(root, 'electron', 'app'))).toBe(false);
+  });
+
+  it.each(['.', '..', '/', 'electron', 'electron/app', 'electron/app/nested', 'src'])(
+    'copy rejects webDir %j and keeps the existing electron/app',
+    (webDir) => {
+      const root = tempProject();
+      const nested = join(root, 'electron', 'app', 'nested');
+      mkdirSync(nested, { recursive: true });
+      writeFileSync(join(nested, 'index.html'), 'keep');
+      writeFileSync(join(root, 'electron', 'app', 'index.html'), 'keep');
+
+      expect(() => runCli(root, ['copy'], { CAPACITOR_WEB_DIR: resolve(root, webDir) })).toThrow(/invalid webDir|must contain index\.html/);
+      expect(readFileSync(join(nested, 'index.html'), 'utf-8')).toBe('keep');
+    },
+  );
+
+  it('copy still accepts a web dir outside the project root', () => {
+    const root = tempProject();
+    const web = join(tempProject(), 'www');
+
+    runCli(root, ['copy'], { CAPACITOR_WEB_DIR: web });
+
+    expect(existsSync(join(root, 'electron', 'app', 'assets', 'app.txt'))).toBe(true);
+  });
+
+  it('kill treats the project path as literal text, not as shell code or a pattern', async () => {
+    const parent = tempProject();
+    const root = join(parent, '$(touch pwned)a.b');
+    const lookalike = join(parent, '$(touch pwned)aXb');
+    mkdirSync(join(root, 'electron'), { recursive: true });
+
+    const sleepers: ChildProcess[] = [];
+    try {
+      for (const dir of [root, lookalike]) {
+        const child = spawn(process.execPath, ['-e', 'console.log(1);setTimeout(() => {}, 60000)', dir]);
+        sleepers.push(child);
+        await once(child.stdout, 'data');
+      }
+      const [target, other] = sleepers;
+      const exited = once(target, 'exit');
+
+      expect(runCli(root, ['kill'])).toContain(`killed pid ${target.pid}`);
+      await exited;
+      expect(other.exitCode ?? other.signalCode).toBeNull();
+      expect(existsSync(join(root, 'pwned'))).toBe(false);
+    } finally {
+      for (const child of sleepers) child.kill('SIGKILL');
+    }
   });
 });
