@@ -114,7 +114,7 @@ const captureOs: SupportStatus[] = [
 const badgeOs: SupportStatus[] = [
 	{ name: "macOS", note: "Dock badge is supported." },
 	{ name: "Windows", level: "unsupported", note: "setBadgeCount() has no effect on Windows." },
-	{ name: "Linux", level: "unsupported", note: "Electron 44 removed the Unity launcher support badges relied on." },
+	{ name: "Linux", level: "partial", note: "Needs a packaged app and a dock or taskbar that supports the LauncherEntry D-Bus API." },
 ];
 
 const privacyOs: SupportStatus[] = [

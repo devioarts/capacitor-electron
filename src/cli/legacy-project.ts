@@ -49,12 +49,13 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
   // ── electron.config.ts ──
   const { serveMode, protocol, security: appSecurity, externalCommands, autoUpdater, ...app } = record(legacy['app']);
   const { icon, webPreferences, ...browserWindow } = record(legacy['browserWindow']);
-  const { sandbox, ...otherWebPreferences } = record(webPreferences);
+  const { preload: _p, contextIsolation: _c, nodeIntegration: _n, nodeIntegrationInWorker, partition, ...otherWebPreferences } = record(webPreferences);
   const ui = record(legacy['ui']);
   const splash = record(ui['splashScreen']);
   const tray = record(ui['trayMenu']);
-  if (Object.keys(otherWebPreferences).length > 0) {
-    notes.push(`browserWindow.webPreferences supports only "sandbox" in 1.0; not converted: ${Object.keys(otherWebPreferences).join(', ')}.`);
+  const dropped = Object.keys(compact({ nodeIntegrationInWorker, partition }));
+  if (dropped.length > 0) {
+    notes.push(`These browserWindow.webPreferences can no longer be set in 1.0 and were not converted: ${dropped.join(', ')}.`);
   }
 
   const electronConfig = compact({
@@ -76,7 +77,7 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
       ...browserWindow,
       icon: asset(icon),
       backgroundColor: capacitorConfig['backgroundColor'],
-      webPreferences: sandbox === undefined ? undefined : { sandbox },
+      webPreferences: otherWebPreferences,
     }),
     security: compact({ ...record(legacy['security']), ...record(appSecurity) }),
     ui: compact({

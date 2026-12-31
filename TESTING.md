@@ -64,9 +64,9 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `getAppVersion()` | Electron Info tab → **getAppVersion** button → Expected: version string matching `package.json` version field | ✅ | ✅ | ✅ | |
 | `openDevTools()` | Window → DevTools → **openDevTools()** → Expected: Chrome DevTools panel opens | ✅ | ✅ | ✅ | |
 | `closeDevTools()` | With DevTools open → **closeDevTools()** → Expected: DevTools panel closes | ✅ | ✅ | ✅ | |
-| `setBadgeCount(n)` | Window → Badge count → enter number → **setBadgeCount()** → Expected: numeric badge shown on Dock / taskbar icon | ✅ | ✅ | — | macOS: Dock badge · Windows: requires app identity · Linux: unsupported |
-| `getBadgeCount()` | After `setBadgeCount(5)` → **getBadgeCount()** → Expected: returns `5` | ✅ | ✅ | — | |
-| Badge clear (`setBadgeCount(0)`) | After setting badge → **Clear badge** → Expected: badge removed from icon | ✅ | ✅ | — | |
+| `setBadgeCount(n)` | Window → Badge count → enter number → **setBadgeCount()** → Expected: numeric badge shown on Dock / taskbar icon | ✅ | — | 🧪 | macOS: Dock badge · Windows: unsupported · Linux: packaged app with `appId`, dock or taskbar with LauncherEntry support |
+| `getBadgeCount()` | After `setBadgeCount(5)` → **getBadgeCount()** → Expected: returns `5` | ✅ | — | — | Documented by Electron only for macOS |
+| Badge clear (`setBadgeCount(0)`) | After setting badge → **Clear badge** → Expected: badge removed from icon | ✅ | — | 🧪 | Linux: same requirements as `setBadgeCount(n)` |
 | `onElectronError` listener | Electron Info → Events → **enable onElectronError** → trigger an uncaught error in main process → Expected: event logged with message and stack | ✅ | ✅ | ✅ | Requires deliberate main-process error or test hook |
 | Bridge capabilities grid | Electron Info → Expected: green dot for all 10 core bridges (dialogs, secureStorage, protocols, session, downloads, print, desktopCapture, autoLaunch, nativeTheme, windows); updater dot red/absent if `app.autoUpdater.enabled: false`; onDeepLink dot red/absent if `app.deepLinkingScheme` not set | ✅ | ✅ | ✅ | |
 | Inspect bridge keys | Electron Info → **inspect bridge keys** → Expected: sorted list of all keys on `window.Electron` logged | ✅ | ✅ | ✅ | |

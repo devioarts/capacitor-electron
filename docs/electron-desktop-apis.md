@@ -13,7 +13,7 @@ await window.Electron.setFullscreen(true);
 const fullscreen = await window.Electron.isFullscreen();
 ```
 
-These helpers operate on the sender window. `setBadgeCount()` and `getBadgeCount()` delegate to Electron's app badge APIs, which work on macOS. They have no effect on Windows or Linux.
+These helpers operate on the sender window. `setBadgeCount()` and `getBadgeCount()` delegate to Electron's app badge APIs. `setBadgeCount()` works on macOS and, on Linux, in a packaged app with `appId` set and a dock or taskbar that supports the LauncherEntry D-Bus API; `cap-electron build` sets up the app side. It has no effect on Windows. Electron documents reading the count with `getBadgeCount()` only for macOS.
 
 ## Native dialogs
 
@@ -317,5 +317,5 @@ Most `window.Electron` namespaces are available on macOS, Windows, and Linux. Th
 | `secureStorage` | Yes | Yes | Partial | Linux depends on secret storage backend availability. |
 | Deep-link/protocol cold start | Yes | Yes | Partial | Linux cold-start URL handling depends on desktop integration. |
 | Dock menu / Dock icon | Yes | No | No | Electron Dock APIs are macOS-only. |
-| Badge count | Yes | No | No | Electron 44 removed the Unity launcher support that Linux relied on. |
+| Badge count | Yes | No | Partial | Linux needs a packaged app with `appId` set and a dock or taskbar that supports the LauncherEntry D-Bus API. |
 | Desktop capture | Partial | Partial | Partial | OS permission prompts and window-manager behavior apply. |

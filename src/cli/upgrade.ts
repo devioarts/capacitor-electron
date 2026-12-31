@@ -201,7 +201,7 @@ function printLegacyNotes(notes: string[]): void {
   for (const note of [
     ...(files.length > 0 ? [`If you changed any of these files in ${BACKUP_DIR}/src, move your changes to electron/user/ or electron/capacitor-plugins/user/: ${files.join(', ')}.`] : []),
     'Remove plugins.Electron and the import from ./electron/src from the Capacitor config; they are no longer used.',
-    'Install electron-builder in the project root to package the app: npm install --save-dev electron-builder',
+    'Install electron-builder in the project root to package the app: npm install --save-dev electron-builder@^26.18.1',
     ...notes,
   ]) console.log(`  - ${note}`);
   console.log('  Guide: https://github.com/devioarts/capacitor-electron/blob/main/docs/upgrade-from-0.3.md');

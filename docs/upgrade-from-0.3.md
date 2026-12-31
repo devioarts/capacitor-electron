@@ -22,7 +22,7 @@ If the command stops, for example because `npm install` failed, fix the problem 
 ## Finish by hand
 
 1. Remove `plugins.Electron` and the import from `./electron/src` from the Capacitor config. They are no longer used.
-2. Install `electron-builder` in the project root: `npm install --save-dev electron-builder`. If the root `package.json` lists `electron`, update it to the version the command prints.
+2. Install `electron-builder` in the project root: `npm install --save-dev electron-builder@^26.18.1`. If the root `package.json` lists `electron`, update it to the version the command prints.
 3. Check the version in the root `package.json`. 0.3 packaged the version from `electron/package.json`, 1.0 packages the root one. If it is not higher than your last release, installed apps won't update.
 4. Import `window.Electron` types from `@devioarts/electron` instead of `@devioarts/capacitor-electron`.
 5. If the Capacitor config reads `process.env`, remove secrets from the two new files. They contain the values from the moment of the upgrade.

@@ -195,8 +195,13 @@ webPreferences: {
   preload: '<managed by @devioarts/electron>',
   contextIsolation: true,
   nodeIntegration: false,
+  nodeIntegrationInWorker: false,
+  session: '<default session>',
 }
 ```
+
+A configured `partition` is ignored. All other `browserWindow.webPreferences`
+options are passed to Electron.
 
 **Packaging** (`electron-builder.config.ts`, also at the project root, also
 sourced from `@devioarts/electron`'s own template) is a plain
@@ -205,7 +210,7 @@ sourced from `@devioarts/electron`'s own template) is a plain
 every field. `cap-electron build` delegates to `dae build`
 (`@devioarts/electron`'s own CLI), which needs `electron-builder` installed as
 a devDependency at the **project root** (not inside `electron/`) — `npm install
---save-dev electron-builder` there if `cap-electron build` reports it missing.
+--save-dev electron-builder@^26.18.1` there if `cap-electron build` reports it missing.
 
 ---
 

@@ -55,7 +55,7 @@ Official API references:
 | Namespace / method group | macOS | Windows | Linux | Notes |
 |---|---:|---:|---:|---|
 | Window controls (`minimize`, `maximize`, `fullscreen`, etc.) | Yes | Yes | Yes | Act on the sender window. |
-| Badge count | Yes | No | No | Delegates to `app.setBadgeCount()` / `getBadgeCount()`; no effect on Windows and Linux. |
+| Badge count | Yes | No | Partial | Delegates to `app.setBadgeCount()` / `getBadgeCount()`. Linux needs a packaged app with `appId` set and a dock or taskbar that supports the LauncherEntry D-Bus API; reading the count is documented only for macOS. |
 | `dialogs` | Yes | Yes | Yes | Native open/save/message/error dialogs. |
 | `secureStorage` | Yes | Yes | Partial | Values use Electron `safeStorage`; JSON key names can be plain or hashed. In hashed mode `keys()` rejects because original key names are not stored. Linux availability depends on the desktop secret storage backend. |
 | `protocols` | Yes | Yes | Partial | Registration uses Electron protocol APIs; Linux cold-start app routing depends on desktop integration. |

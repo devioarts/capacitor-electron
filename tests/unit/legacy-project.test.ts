@@ -56,7 +56,7 @@ describe('convertLegacyConfig', () => {
         persistWindowState: true,
       },
       security: { csp: false },
-      browserWindow: { icon: '/public/icon.png', webPreferences: { sandbox: false, spellcheck: false } },
+      browserWindow: { icon: '/public/icon.png', webPreferences: { sandbox: false, spellcheck: false, preload: 'x.js', partition: 'persist:old' } },
       ui: { trayMenu: { enabled: true, icon: 'tray.png' } },
     }, { backgroundColor: '#fff' });
 
@@ -71,7 +71,8 @@ describe('convertLegacyConfig', () => {
     expect(Object.keys(electronConfig['app'] as object).sort()).toEqual(['distDir', 'loadMode', 'persistWindowState']);
     expect(builderConfig['files']).toContain('public/icon.png');
     expect(builderConfig['extraResources']).toEqual([{ from: 'www/bin', to: 'app/bin' }]);
-    expect(notes.join()).toContain('spellcheck');
+    expect((electronConfig['browserWindow'] as Record<string, unknown>)['webPreferences']).toEqual({ sandbox: false, spellcheck: false });
+    expect(notes.join()).toContain('partition');
   });
 
   it('merges builder overrides over the 0.3 defaults and rebases their paths', () => {
