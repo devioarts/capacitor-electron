@@ -20,8 +20,8 @@ to `package.json`. Nothing else.
 
 | Generated file | What it does |
 |---|---|
-| `src/system/generated/plugins-preload-auto.ts` | Preload bridge — tells the renderer which plugins exist |
-| `src/system/generated/plugins-main-auto.ts` | Main-process wiring — calls `ipcMain.handle` for every method |
+| `electron/capacitor-plugins/generated/preload.ts` | Preload bridge — tells the renderer which plugins exist |
+| `electron/capacitor-plugins/generated/main.ts` | Main-process wiring — calls `ipcMain.handle` for every method |
 
 You write the plugin class with async methods. The IPC wiring is generated for you.
 For auto-registration, the package's `./electron` export must expose a symbol with the
@@ -228,8 +228,8 @@ Plugin author:
 App developer:
   npm install my-plugin
   cap-electron sync            → reads electron/dist/plugin-settings.js
-                               → writes electron/src/system/generated/plugins-preload-auto.ts
-                               → writes electron/src/system/generated/plugins-main-auto.ts
+                               → writes electron/capacitor-plugins/generated/preload.ts
+                               → writes electron/capacitor-plugins/generated/main.ts
   cap-electron open            → builds & launches Electron with the plugin wired in
 ```
 
@@ -242,7 +242,7 @@ SQLite plugin that allows the developer to configure encryption, the database lo
 driver-level options that must be known at startup.
 
 `cap-electron sync` copies only a fixed set of top-level keys (`appId`, `appName`, `webDir`,
-`backgroundColor`) and the `plugins.Electron` section into `electron/capacitor.config.json`.
+`backgroundColor`) into `electron/capacitor.config.json`.
 All other sections are stripped. Without `configSections`, your plugin's configuration block
 would be absent from the file your Electron code reads.
 
@@ -285,7 +285,6 @@ After `cap-electron sync`, `electron/capacitor.config.json` will contain:
   "appId": "com.example.app",
   "appName": "My App",
   "plugins": {
-    "Electron": { ... },
     "CapacitorSQLite": {
       "electronIsEncryption": false,
       "electronSaveDatabasesFrom": "userData"
@@ -294,8 +293,20 @@ After `cap-electron sync`, `electron/capacitor.config.json` will contain:
 }
 ```
 
-Your plugin reads it at runtime via the standard `loadConfig()` helper or directly from the file —
-no extra setup is needed from the app developer's side.
+Read the file from the app's root, one level above the bundled main process. That path is the
+same in development and in the packaged app:
+
+```typescript
+import * as fs from 'fs';
+import * as path from 'path';
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'), 'utf-8'));
+const options = config.plugins?.CapacitorSQLite ?? {};
+```
+
+`__dirname` points to the app's bundle here, because `cap-electron` bundles your plugin into it.
+
+No extra setup is needed from the app developer's side.
 
 > **Multiple sections:** you can declare more than one name in `configSections` if your plugin
 > uses multiple keys. Sections from all installed plugins are merged — there is no conflict as

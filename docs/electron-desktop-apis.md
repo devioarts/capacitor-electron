@@ -32,18 +32,13 @@ await window.Electron.secureStorage.set('token', 'secret');
 const token = await window.Electron.secureStorage.get('token');
 ```
 
-Values are encrypted with Electron `safeStorage` and stored in `userData/CapacitorStorage/secure-storage.json`. By default the JSON object keys are stored as the original key names. Set `plugins.Electron.app.security.secureStorageKeys: 'hashed'` before writing data to store deterministic SHA-256 key hashes instead.
+Values are encrypted with Electron `safeStorage` and stored in `userData/secure-storage.json`. By default the JSON object keys are stored as the original key names. Set `security.secureStorageKeys: 'hashed'` before writing data to store deterministic SHA-256 key hashes instead.
 
-```ts
-plugins: {
-  Electron: {
-    app: {
-      security: {
-        secureStorageKeys: 'hashed',
-      },
-    },
-  },
-}
+```typescript
+// electron.config.ts
+security: {
+  secureStorageKeys: 'hashed',
+},
 ```
 
 Choose the key mode before the first write. Switching between `'plain'` and `'hashed'` does not migrate existing data; applications that change modes later must migrate their own records.
@@ -97,25 +92,22 @@ path matters.
 
 `window.Electron.externalCommands` runs native executables that are explicitly allowlisted in `capacitor.config`. Renderer code can only call a configured alias; it cannot choose an arbitrary command path at runtime.
 
-```ts
-plugins: {
-  Electron: {
-    app: {
-      externalCommands: {
-        rawPrint: {
-          command: 'RawPrint.exe',
-          resolve: 'app',
-          platforms: ['win32'],
-        },
-        calculator: {
-          command: 'calc.exe',
-          resolve: 'path',
-          platforms: ['win32'],
-        },
-      },
+```typescript
+// electron.config.ts
+processes: {
+  externalCommands: {
+    rawPrint: {
+      command: 'RawPrint.exe',
+      resolve: 'app',
+      platforms: ['win32'],
+    },
+    calculator: {
+      command: 'calc.exe',
+      resolve: 'path',
+      platforms: ['win32'],
     },
   },
-}
+},
 ```
 
 Resolution modes:
@@ -280,7 +272,7 @@ await window.Electron.windows.focus(settings.id);
 
 Managed windows can be listed, focused, shown, hidden, resized, and closed.
 
-Use `appPath` for internal application windows. These windows load the app's own renderer content and receive the full preload bridge, including `window.Electron` and built-in Capacitor plugin IPC. `appPath` must be app-relative (`#/settings`, `?window=settings`, or `/settings`) and cannot be an absolute URL. `#/...` routes are recommended when the production app uses `serveMode: 'file'`; `/...` routes work naturally in dev/protocol/server mode and are mapped to a hash route in file mode.
+Use `appPath` for internal application windows. These windows load the app's own renderer content and receive the full preload bridge, including `window.Electron` and built-in Capacitor plugin IPC. `appPath` must be app-relative (`#/settings`, `?window=settings`, or `/settings`) and cannot be an absolute URL. `#/...` routes are recommended when the production app uses `loadMode: 'file'`; `/...` routes work naturally in dev/protocol/server mode and are mapped to a hash route in file mode.
 
 Use `url` for external `http` / `https` content. External URL windows are opened
 without the preload bridge, so the loaded page does not receive
@@ -298,13 +290,10 @@ limited to `http` and `https`.
 If an external managed window needs to hand off non-web links such as `mailto:`
 or a first-party deep link, configure `app.externalWindowAllowedSchemes`:
 
-```ts
-plugins: {
-  Electron: {
-    app: {
-      externalWindowAllowedSchemes: ['mailto', 'myapp'],
-    },
-  },
+```typescript
+// electron.config.ts
+app: {
+  externalWindowAllowedSchemes: ['mailto', 'myapp'],
 },
 ```
 

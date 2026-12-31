@@ -25,21 +25,21 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 | Command | Steps / Expected | macOS | win | lin | Notes                                                        |
 |---------|-----------------|-------|-----|-----|--------------------------------------------------------------|
-| `add` | `npx cap-electron add` on a clean project → Expected: `electron/` directory created with full file structure; `capacitor.config.ts` patched; `sync` runs automatically | ✅ | ✅ | 🧪 |                                                              |
+| `add` | `npx cap-electron add` on a clean project → Expected: `electron/` directory created with full file structure; `electron.config.ts` and `electron-builder.config.ts` created with the Capacitor `appId`/`appName`/`webDir`; `main` set in root `package.json`; `update` and `copy` run automatically | ✅ | ✅ | 🧪 |                                                              |
 | `scripts` | `npx cap-electron scripts` after `add` → Expected: `electron:sync`, `electron:copy`, and `electron:open` added to root `package.json` without overwriting existing scripts | ✅ | ✅ | 🧪 |                                                              |
 | `copy` | Build web app → `npx cap-electron copy` → Expected: `webDir` output copied to `electron/app/`; `electron-init.js` injected into `index.html` | ✅ | ✅ | 🧪 |                                                              |
-| `update` | `npx cap-electron update` → Expected: plugin bridges in `src/generated/` regenerated; global types injected; config synced; asset paths normalised | ✅ | ✅ | 🧪 |                                                              |
+| `update` | `npx cap-electron update` → Expected: plugin bridges in `electron/capacitor-plugins/generated/` regenerated; global types injected; config synced | ✅ | ✅ | 🧪 |                                                              |
 | `sync` | `npx cap-electron sync` → Expected: runs `copy` then `update`; if `copy` fails, `update` still runs | ✅ | ✅ | 🧪 |                                                              |
 | `open` / `run` (dev) | `npx cap-electron open` or `npx cap-electron run` → Expected: Vite dev server starts; Electron launches pointing to dev URL; app loads in window | ✅ | ✅ | 🧪 |                                                              |
 | Hot-restart on main change | While `open` running → edit `electron/dist/main.cjs` → Expected: Electron main process restarts automatically; window reloads | ✅ | ✅ | 🧪 |                                                              |
 | Renderer reload on preload change | While `open` running → edit `electron/dist/preload.cjs` → Expected: renderer window reloads automatically | ✅ | ✅ | 🧪 |                                                              |
-| `build` | `npx cap-electron build` → Expected: Electron sources compiled; electron-builder packages for host OS; installer artifact created in `electron/dist/` | ✅ | 🧪 | 🧪 |                                                              |
+| `build` | `npx cap-electron build` → Expected: Electron sources compiled; electron-builder packages for host OS; installer artifact created in `release/` | ✅ | 🧪 | 🧪 |                                                              |
 | `build mac` | Run on macOS → Expected: `.dmg` created | ✅ | — | — | Gatekeeper requires code signing for unsigned-build warnings |
 | `build win` | Run on Windows → Expected: NSIS `.exe` installer created | — | 🧪 | — |                                                              |
 | `build linux` | Run on Linux → Expected: AppImage (or configured target) created | — | — | 🧪 |                                                              |
 | `kill` | With a running Electron instance → `npx cap-electron kill` → Expected: Node/Electron processes bound to project root terminated; exit code 0 | ✅ | 🧪 | 🧪 | Dev cleanup helper; matches process command lines containing the project root, so review printed PIDs when other tools are using the same path |
-| `upgrade` | On existing project → Expected: `src/system/` updated from template; `src/user/` files left intact; generated files cleaned and regenerated | ✅ | ✅ | 🧪 |                                                              |
-| `upgrade --all` | → Expected: also updates `electron-builder.js`, `tsconfig.json`; merges template deps/scripts into `package.json` | ✅ | ✅ | 🧪 |                                                              |
+| `upgrade` | On existing project → Expected: `electron/main.ts` and `electron/preload.ts` updated; `electron/user/` files left intact; generated files cleaned and regenerated | ✅ | ✅ | 🧪 |                                                              |
+| `upgrade --all` | → Expected: also overwrites `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json`; merges template deps/scripts into `package.json` | ✅ | ✅ | 🧪 |                                                              |
 | `restore` | After failed upgrade → Expected: system files restored from template; user files unaffected | ✅ | ✅ | 🧪 | need run sync after                                          |
 
 ---
@@ -200,7 +200,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `create({ appPath })` — internal app route | Managed windows → choose internal route mode → enter `#/settings` or `/` → **create()** → Expected: new trusted app window opens with the Electron preload bridge available | ✅ | ✅ | ✅ | Use hash routes when production `serveMode` is `file` |
+| `create({ appPath })` — internal app route | Managed windows → choose internal route mode → enter `#/settings` or `/` → **create()** → Expected: new trusted app window opens with the Electron preload bridge available | ✅ | ✅ | ✅ | Use hash routes when production `loadMode` is `file` |
 | `create({ url })` — valid HTTPS | Managed windows → choose external URL mode → enter `https://` URL → **create()** → Expected: new untrusted `BrowserWindow` opens without the preload bridge; appears in `list()` result | ✅ | ✅ | ✅ | |
 | External URL popup guard | In an external managed window, trigger `window.open('https://example.com')` or a `target="_blank"` link → Expected: no child Electron window is created; web popup opens in the system browser | ✅ | ✅ | ✅ | Non-web popup URLs are denied |
 | External URL navigation guard | In an external managed window, try to navigate top-level content to `file:///etc/passwd`, `javascript:alert(1)`, or `data:text/html,...` → Expected: navigation is blocked; `http` / `https` navigations still work | ✅ | ✅ | ✅ | Security guard for untrusted web content |
@@ -268,7 +268,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `App.getLaunchUrl()` — first call after deep link | Cold start via deep link → App tab → **getLaunchUrl()** → Expected: `{ url: "capelectron://…" }` | ✅ | ✅ | 🧪 | |
 | `App.getLaunchUrl()` — second call (consumed) | Call `getLaunchUrl()` a second time → Expected: `null` (URL consumed on first call) | ✅ | ✅ | 🧪 | |
 | `App.getLaunchUrl()` — normal launch | Launch without deep link → getLaunchUrl() → Expected: `null` | ✅ | ✅ | 🧪 | |
-| Editable scheme input | Deep links → change scheme input → Expected: displayed test commands update to use the new scheme | ✅ | ✅ | 🧪 | Scheme must match `app.deepLinkingScheme` in `capacitor.config.ts` |
+| Editable scheme input | Deep links → change scheme input → Expected: displayed test commands update to use the new scheme | ✅ | ✅ | 🧪 | Scheme must match `app.deepLinkingScheme` in `electron.config.ts` |
 | Deep link with `singleInstance:false` | Set `app.deepLinkingScheme` and `app.singleInstance:false` → launch app → trigger link while running → Expected: URL is not forwarded to the existing window | 🧪 | 🧪 | 🧪 | Running-instance forwarding on Windows/Linux depends on Electron's `second-instance` event |
 | `appUrlOpen` Capacitor event | App tab → enable Events → trigger deep link while app running → Expected: `appUrlOpen` event with `{ url }` (Capacitor-layer equivalent of `onDeepLink`) | ✅ | ✅ | 🧪 | |
 
@@ -505,7 +505,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `clear()` | Store multiple keys → **clear()** → `keys()` → Expected: empty array | ✅ | ✅ | ✅ | |
 | `keys()` | After storing N entries → **keys()** → Expected: array with all key names | ✅ | ✅ | ✅ | |
 | Persistence across restarts | `set(key, value)` → quit & relaunch → `get(key)` → Expected: value still present | ✅ | ✅ | ✅ | Stored as JSON via electron-store in userData |
-| `capacitorPlugins.preferences: false` mode | Set `capacitorPlugins: { preferences: false }` in `capacitor.config.ts` → restart → `set(key, value)` → quit & relaunch → `get(key)` → Expected: `{ value: null }` (data NOT persisted — localStorage cleared between launches) | ✅ | ✅ | ✅ | Config change required; `localStorage` backend is a web-compatibility fallback only |
+| `capacitorPlugins.preferences: false` mode | Set `capacitorPlugins: { preferences: false }` in `electron.config.ts` → restart → `set(key, value)` → quit & relaunch → `get(key)` → Expected: `{ value: null }` (data NOT persisted — localStorage cleared between launches) | ✅ | ✅ | ✅ | Config change required; `localStorage` backend is a web-compatibility fallback only |
 
 ### Privacy Screen — Playground: **Privacy tab**
 
@@ -540,17 +540,17 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | App icon — installer | Provide `icon.png` (1024 × 1024) → build → Expected: `.icns` used on macOS, `.ico` on Windows, `.png` on Linux in installer and app bundle | 🧪 | 🧪 | 🧪 | |
 | App icon — runtime Dock / taskbar | Launch app → Expected: custom icon shown in Dock (macOS) / taskbar (Windows) | 🧪 | 🧪 | 🧪 | |
 | Tray icon — runtime | Configure `ui.trayMenu` with icon path → launch → Expected: icon appears in system tray / menu bar | 🧪 | 🧪 | 🧪 | |
-| Project-root asset paths | Use leading-slash path in config (e.g. `/assets/icon.png`) → run `npx cap sync update` → Expected: file copied to `electron/assets/`; runtime loads it correctly without path error | ✅ | 🧪 | 🧪 | |
-| Plugin settings read | Set values under `plugins.Electron` in `capacitor.config.ts` → run app → Expected: `getElectronConfig()` in main returns configured values | ✅ | ✅ | 🧪 | |
+| Project-root asset paths | Use a project-root path in `electron.config.ts` (e.g. `assets/icon.png`) → `open` → Expected: runtime loads it | ✅ | 🧪 | 🧪 | |
+| Plugin settings read | Declare `configSections` in a plugin and set its section in `capacitor.config.ts` → `sync` → build → Expected: the packaged plugin reads it from `capacitor.config.json` | ✅ | ✅ | 🧪 | |
 | `capacitorPlugins.preferences: false` | Set `capacitorPlugins: { preferences: false }` → Expected: `@capacitor/preferences` uses `localStorage` (not electron-store); verified by data being lost on app restart | 🧪 | 🧪 | 🧪 | |
-| App protocol handler compatibility | Set `app.serveMode: 'protocol'` and leave `app.protocol.handler` unset → Expected: app serves through the default `buffer` handler; set `handler: 'handle'` only when validating Electron's newer protocol API for your target build | 🧪 | 🧪 | 🧪 | `buffer` remains the compatibility default intentionally |
+| App protocol handler compatibility | Set `app.loadMode: 'protocol'` and leave `app.protocol.handler` unset → Expected: app serves through the default `buffer` handler; set `handler: 'handle'` only when validating Electron's newer protocol API for your target build | 🧪 | 🧪 | 🧪 | `buffer` remains the compatibility default intentionally |
 | CSP — string | Set `security.csp: "default-src 'self'"` → load page → Expected: CSP applied; external resource loads blocked | ✅ | ✅ | 🧪 | |
 | CSP — object | Set CSP as `{ "default-src": ["'self'"] }` → Expected: auto-assembled CSP string applied | ✅ | ✅ | 🧪 | |
 | CSP — false (disabled) | Set `security.csp: false` → Expected: no CSP header; external resources load freely | ✅ | ✅ | 🧪 | Dev only — not recommended for production |
-| CSP — protocol mode direct header | Set `app.serveMode: 'protocol'` and `security.csp: "default-src 'self'"` → load `capacitor-electron://localhost/index.html` and a missing asset in Network panel → Expected: both app and error responses include `Content-Security-Policy` | 🧪 | 🧪 | 🧪 | Confirms custom protocol responses carry CSP directly, not only through `webRequest` |
+| CSP — protocol mode direct header | Set `app.loadMode: 'protocol'` and `security.csp: "default-src 'self'"` → load `capacitor-electron://localhost/index.html` and a missing asset in Network panel → Expected: both app and error responses include `Content-Security-Policy` | 🧪 | 🧪 | 🧪 | Confirms custom protocol responses carry CSP directly, not only through `webRequest` |
 | Single instance lock | Set `app.singleInstance: true` → launch second instance → Expected: second instance exits; first window gains focus | ✅ | ✅ | 🧪 | Required for Windows deep linking |
-| `serveMode: 'server'` | Set `app.serveMode: 'server'` → launch → verify URL in DevTools → Expected: app served from `http://127.0.0.1:<port>` instead of `file://` | 🧪 | 🧪 | 🧪 | Enables WebUSB / WebBluetooth; no visual difference |
-| `serveMode: 'file'` IPC trust | In a packaged file-mode build, navigate the main window to a local HTML file outside `resources/app/` → Expected: privileged IPC from that file is rejected; app files under `resources/app/` remain trusted | 🧪 | 🧪 | 🧪 | Security guard: local files are not automatically trusted |
+| `loadMode: 'server'` | Set `app.loadMode: 'server'` → launch → verify URL in DevTools → Expected: app served from `http://127.0.0.1:<port>` instead of `file://` | 🧪 | 🧪 | 🧪 | Enables WebUSB / WebBluetooth; no visual difference |
+| `loadMode: 'file'` IPC trust | In a packaged file-mode build, navigate the main window to a local HTML file outside `resources/app/` → Expected: privileged IPC from that file is rejected; app files under `resources/app/` remain trusted | 🧪 | 🧪 | 🧪 | Security guard: local files are not automatically trusted |
 | Vite dev URL | Set `dev.url` in config → `open` → Expected: Electron loads from that URL | ✅ | ✅ | 🧪 | |
 | Electron hot-restart on main change | `open` → edit `electron/dist/main.cjs` → save → Expected: Electron main process restarts; window reloads | ✅ | ✅ | 🧪 | |
 | Renderer reload on preload change | `open` → edit `electron/dist/preload.cjs` → save → Expected: renderer reloads automatically | ✅ | ✅ | 🧪 | |
@@ -568,9 +568,9 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `template-electron` generation | `npx cap add` on fresh project → Expected: `electron/` created with `src/system/`, `src/user/`, `src/generated/`, `tsconfig.json`, `package.json`, `electron-builder.js` | ✅ | ✅ | 🧪 | |
+| `electron/` generation | `npx cap-electron add` on fresh project → Expected: `electron/` created with `main.ts`, `preload.ts`, `user/`, `plugins/`, `capacitor-plugins/`, `package.json` | ✅ | ✅ | 🧪 | |
 | `template-plugin` generation | Generate plugin template → Expected: plugin scaffold with correct structure, main/preload entry points, and exports | 🧪 | 🧪 | 🧪 | |
-| `src/system/` vs `src/user/` split | Run `upgrade` → Expected: `src/system/` files overwritten; `src/user/` files fully preserved | ✅ | ✅ | 🧪 | |
-| `src/generated/` regeneration | Run `sync update` → Expected: `src/generated/` contents regenerated to match installed plugin list | ✅ | ✅ | 🧪 | |
+| System vs user files | Run `upgrade` → Expected: `main.ts`/`preload.ts` overwritten; `electron/user/` files fully preserved | ✅ | ✅ | 🧪 | |
+| `capacitor-plugins/generated/` regeneration | Run `sync` → Expected: contents regenerated to match installed plugin list | ✅ | ✅ | 🧪 | |
 | Hot reload in development | `open` → edit renderer source → Expected: changes reflected without manual restart | ✅ | 🧪 | 🧪 | |
-| Production build & packaging | `npm run build` in `electron/` → electron-builder → launch packaged app → Expected: core features work in packaged build | ⚠️ | ⚠️ | 🧪 | Installer issues on both platforms |
+| Production build & packaging | `npx cap-electron build` → launch packaged app → Expected: core features work in packaged build | ⚠️ | ⚠️ | 🧪 | Installer issues on both platforms |

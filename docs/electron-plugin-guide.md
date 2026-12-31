@@ -10,14 +10,14 @@ An Electron plugin lives in two places:
 
 | File | Purpose |
 |---|---|
-| `electron/plugins/user/main.ts` | Main process — registers IPC handlers |
-| `electron/plugins/user/preload.ts` | Preload — declares which methods and events the plugin exposes |
+| `electron/capacitor-plugins/user/main.ts` | Main process — registers IPC handlers |
+| `electron/capacitor-plugins/user/preload.ts` | Preload — declares which methods and events the plugin exposes |
 
 ---
 
 ## Registering methods
 
-### 1. Declare the plugin in `plugins/user/preload.ts`
+### 1. Declare the plugin in `capacitor-plugins/user/preload.ts`
 
 ```typescript
 export const pluginsUser = {
@@ -27,10 +27,10 @@ export const pluginsUser = {
 } satisfies Record<string, { methods: readonly string[]; events?: readonly string[] }>;
 ```
 
-### 2. Implement handlers in `plugins/user/main.ts`
+### 2. Implement handlers in `capacitor-plugins/user/main.ts`
 
 ```typescript
-import { registerPlugin, type AnyRecord } from '../system/shared/functions';
+import { registerPlugin, type AnyRecord } from '@devioarts/capacitor-electron/main';
 
 class MyPlugin {
   async getData(opts: { key: string }) {
@@ -87,7 +87,7 @@ like `window.Electron.*`: use `try/catch` or `.catch()` rather than checking for
 
 Events flow from the **main process → renderer**. Use them for hardware callbacks, file-system watches, timers, or anything else that originates outside a direct renderer call.
 
-### 1. Declare events in `plugins/user/preload.ts`
+### 1. Declare events in `capacitor-plugins/user/preload.ts`
 
 ```typescript
 export const pluginsUser = {
@@ -100,10 +100,10 @@ export const pluginsUser = {
 
 This causes the preload to expose `addListener`, `removeListener`, and `removeAllListeners` on the plugin bridge automatically.
 
-### 2. Emit events from `plugins/user/main.ts`
+### 2. Emit events from `capacitor-plugins/user/main.ts`
 
 ```typescript
-import { registerPlugin, emitPluginEvent, type AnyRecord } from '../system/shared/functions';
+import { registerPlugin, emitPluginEvent, type AnyRecord } from '@devioarts/capacitor-electron/main';
 
 class MyPlugin {
   async getData() { /* ... */ }
@@ -140,7 +140,7 @@ handle.remove();
 If starting the event source is expensive (hardware sensor, WebSocket, file watcher), use the `events` parameter of `registerPlugin` to start and stop it only when the renderer is actually listening.
 
 ```typescript
-import { registerPlugin, emitPluginEvent, type AnyRecord } from '../system/shared/functions';
+import { registerPlugin, emitPluginEvent, type AnyRecord } from '@devioarts/capacitor-electron/main';
 
 class TemperatureSensor {
   async getUnit() { return { unit: 'celsius' }; }
@@ -181,7 +181,7 @@ Some plugins need their own configuration block from `capacitor.config` — for 
 plugin that needs to know whether encryption is enabled, or a push-notification plugin that reads
 a server URL.
 
-`cap-electron sync` copies only a fixed set of top-level keys plus `plugins.Electron` into
+`cap-electron sync` copies only `appId`, `appName`, `webDir` and `backgroundColor` into
 `electron/capacitor.config.json`. All other sections are stripped. Without `configSections`,
 your plugin's configuration block would be absent from the file your main-process code reads.
 
@@ -231,7 +231,6 @@ After `cap-electron sync`, `electron/capacitor.config.json` will include the sec
   "appId": "com.example.app",
   "appName": "My App",
   "plugins": {
-    "Electron": { "..." : "..." },
     "CapacitorSQLite": {
       "electronIsEncryption": false,
       "electronSaveDatabasesFrom": "userData"
@@ -239,6 +238,19 @@ After `cap-electron sync`, `electron/capacitor.config.json` will include the sec
   }
 }
 ```
+
+Read the file from the app's root, one level above the bundled main process. That path is the
+same in development and in the packaged app:
+
+```typescript
+import * as fs from 'fs';
+import * as path from 'path';
+
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'), 'utf-8'));
+const options = config.plugins?.CapacitorSQLite ?? {};
+```
+
+`__dirname` points to the app's bundle here, because `cap-electron` bundles your plugin into it.
 
 No extra setup is needed on the app developer's side — sections from all installed plugins are
 merged automatically. If a declared section is missing from the project's `capacitor.config`,

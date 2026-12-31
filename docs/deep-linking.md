@@ -6,15 +6,12 @@ Register a custom URL protocol (`myapp://`) so the operating system opens your a
 
 ## Setup
 
-### 1. Set the scheme in `capacitor.config.ts`
+### 1. Set the scheme in `electron.config.ts`
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      deepLinkingScheme: 'myapp',
-    },
-  },
+// electron.config.ts
+app: {
+  deepLinkingScheme: 'myapp',
 },
 ```
 
@@ -24,23 +21,18 @@ The scheme is the part before `://`. Use lowercase letters and hyphens only (`my
 
 The app registers itself as the default handler automatically via `app.setAsDefaultProtocolClient`. In **production** this happens at launch. In **development** it also registers but prints a warning to the console.
 
-On **macOS** you additionally need to declare the scheme in `plugins.Electron.builder`:
+On **macOS** you additionally need to declare the scheme in `electron-builder.config.ts`:
 
 ```typescript
-plugins: {
-  Electron: {
-    builder: {
-      mac: {
-        extendInfo: {
-          CFBundleURLTypes: [
-            {
-              CFBundleURLSchemes: ['myapp'],
-              CFBundleURLName: 'com.example.myapp',
-            },
-          ],
-        },
+// electron-builder.config.ts
+mac: {
+  extendInfo: {
+    CFBundleURLTypes: [
+      {
+        CFBundleURLSchemes: ['myapp'],
+        CFBundleURLName: 'com.example.myapp',
       },
-    },
+    ],
   },
 },
 ```

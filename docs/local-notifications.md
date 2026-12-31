@@ -170,7 +170,7 @@ Notification methods are available on macOS, Windows, and Linux, but delivery de
 
 ### Windows
 
-Windows Action Center requires a Start Menu shortcut with an **App User Model ID**. The Electron template reads `appId` from `capacitor.config.json` and calls `app.setAppUserModelId(appId)` before `app.whenReady()`. The Windows installer also uses the same `appId` and creates a Start Menu shortcut whose display name comes from `appName`.
+Windows Action Center requires a Start Menu shortcut with an **App User Model ID**. The Electron template reads `appId` from `electron.config.ts` and calls `app.setAppUserModelId(appId)` before `app.whenReady()`. The Windows installer also uses the same `appId` and creates a Start Menu shortcut whose display name comes from `appName`.
 
 In **development**, and when launching an unpacked build directly from `dist-electron/win-unpacked`, notifications may still be attributed to `electron.exe` and show `Electron` as the app name. For production verification, install the generated NSIS installer and launch the installed app from its Start Menu shortcut.
 

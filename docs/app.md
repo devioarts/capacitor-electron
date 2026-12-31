@@ -42,7 +42,7 @@ const { id, name, build, version } = await App.getInfo();
 
 | Field     | Source |
 |-----------|--------|
-| `id`      | `appId` from `capacitor.config.json`, falls back to `app.getName()` |
+| `id`      | `appId` from `electron.config.ts`, falls back to `app.getName()` |
 | `name`    | `app.getName()` |
 | `build`   | `app.getVersion()` |
 | `version` | `app.getVersion()` |

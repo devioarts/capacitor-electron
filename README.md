@@ -60,7 +60,7 @@ After updating, run `npx cap-electron upgrade` (or `npx cap-electron restore`) t
 npx cap-electron add
 ```
 
-Installs the `electron/` folder into your project, then automatically runs `sync` and `copy`.
+Installs the `electron/` folder into your project, creates `electron.config.ts` and `electron-builder.config.ts` with the `appId`, `appName` and `webDir` from your Capacitor config, sets `main` in the root `package.json` to `dist-electron/main.cjs`, then runs `update` and `copy`.
 
 ### 2. Register helper scripts (optional)
 
@@ -95,7 +95,7 @@ Starts your Vite dev server (if not already running), builds the Electron app, a
 | `npx cap-electron kill` | Kill Electron/Node processes tied to this project |
 | `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; user files are not overwritten |
 | `npx cap-electron restore` | Alias for `upgrade` |
-| `npx cap-electron upgrade --all` | Also refresh `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json` (all re-sourced from `@devioarts/electron`), and merge template `package.json` dependencies/scripts |
+| `npx cap-electron upgrade --all` | Also refresh `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json` (all re-sourced from `@devioarts/electron`; **your changes in them are overwritten**), and merge template `package.json` dependencies/scripts |
 
 `cap-electron kill` is a development cleanup helper. On Unix-like systems it
 uses `pgrep -f <project-root>` and sends `SIGTERM` to matching processes. On
@@ -127,7 +127,7 @@ export default config;
 **Electron's own configuration lives in `electron.config.ts`** at the project
 root (scaffolded by `cap-electron add`, sourced directly from
 [`@devioarts/electron`](https://github.com/devioarts/electron)'s own template
-— same file, same shape, as a plain `@devioarts/electron` project would have):
+with `appId`, `appName` and `webDir` filled in from your Capacitor config):
 
 ```typescript
 import type { ElectronConfig } from '@devioarts/electron';
@@ -159,7 +159,7 @@ const config: ElectronConfig = {
 
   ui: {
     appMenu: { enabled: true },
-    trayMenu: { enabled: true, icon: 'tray.png', tooltip: 'MyApp' },
+    trayMenu: { enabled: true, icon: 'assets/tray.png', tooltip: 'MyApp' },
   },
 
   capacitorPlugins: {
@@ -295,7 +295,7 @@ await Filesystem.writeFile({
 });
 ```
 
-Full read/write/copy/rename/download support via Node.js `fs/promises`. In production `app.serveMode: 'protocol'`, `Capacitor.convertFileSrc()` maps app-owned `file://` URIs from `getUri()` to `capacitor-electron://localhost/_capacitor_file_/...` URLs for renderer use. The default file-route policy serves passive image, media, and font types; configure `app.protocol.capacitorFileAccess` to opt into additional extensions. See [docs/filesystem.md](docs/filesystem.md) for directory mapping and all methods.
+Full read/write/copy/rename/download support via Node.js `fs/promises`. In production `app.loadMode: 'protocol'`, `Capacitor.convertFileSrc()` maps app-owned `file://` URIs from `getUri()` to `capacitor-electron://localhost/_capacitor_file_/...` URLs for renderer use. The default file-route policy serves passive image, media, and font types; configure `app.protocol.capacitorFileAccess` to opt into additional extensions. See [docs/filesystem.md](docs/filesystem.md) for directory mapping and all methods.
 
 ### Clipboard
 
@@ -375,13 +375,10 @@ Switching from the web/localStorage fallback to the native bridge? Call `Prefere
 Prefer the web/localStorage fallback instead:
 
 ```typescript
-plugins: {
-  Electron: {
-    capacitorPlugins: {
-      preferences: false,
-    },
-  },
-}
+// electron.config.ts
+capacitorPlugins: {
+  preferences: false,
+},
 ```
 
 ### Toast
@@ -400,13 +397,13 @@ Uses the OS notification system (silent, auto-dismissed). See [docs/toast.md](do
 
 The template exposes a `window.Electron` bridge in the renderer (via the preload).
 
-**TypeScript types are wired up automatically by `cap-electron sync`** — it writes a `/// <reference types="@devioarts/capacitor-electron/globals" />` directive into your `src/vite-env.d.ts` (or `src/env.d.ts`). No import needed in your app code.
+**TypeScript types are wired up automatically by `cap-electron sync`** — it writes a `/// <reference types="@devioarts/electron" />` directive into your `src/vite-env.d.ts` (or `src/env.d.ts`). No import needed in your app code.
 
 If you ever need to add it manually:
 
 ```typescript
 // src/vite-env.d.ts (or any ambient .d.ts included by your tsconfig)
-/// <reference types="@devioarts/capacitor-electron/globals" />
+/// <reference types="@devioarts/electron" />
 ```
 
 | Method | Returns | Description |
@@ -472,12 +469,9 @@ See [docs/power-save-blocker.md](docs/power-save-blocker.md) for details.
 Remember window size, position, and maximized state between launches:
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      persistWindowState: true,
-    },
-  },
+// electron.config.ts
+app: {
+  persistWindowState: true,
 },
 ```
 
@@ -492,12 +486,9 @@ See [docs/window-state-persistence.md](docs/window-state-persistence.md) for det
 Register a custom URL protocol (`myapp://`) so the OS opens your app when the user clicks a matching link:
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      deepLinkingScheme: 'myapp',
-    },
-  },
+// electron.config.ts
+app: {
+  deepLinkingScheme: 'myapp',
 },
 ```
 
@@ -531,19 +522,16 @@ See [docs/global-shortcuts.md](docs/global-shortcuts.md) for all variants, built
 
 ## Tray menu
 
-Show a system-tray icon. Enable in `capacitor.config.ts` and customise the context menu in `electron/user/menu/tray.ts`:
+Show a system-tray icon. Enable in `electron.config.ts` and customise the context menu in `electron/user/menu/tray.ts`:
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      trayMenu: {
-        enabled: true,
-        icon: 'tray.png',
-        tooltip: 'My App',
-        minimizeToTray: true,  // hide to tray on close instead of quitting
-      },
-    },
+// electron.config.ts
+ui: {
+  trayMenu: {
+    enabled: true,
+    icon: 'assets/tray.png',
+    tooltip: 'My App',
+    minimizeToTray: true,  // hide to tray on close instead of quitting
   },
 },
 ```
@@ -557,19 +545,16 @@ See [docs/tray-menu.md](docs/tray-menu.md) for icon formats and context menu opt
 Application, context, Dock, and tray menus are user-owned files under `electron/user/menu/`. Use config only to enable the surface or select the simple preset:
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      appMenu: {
-        enabled: true,
-      },
-      contextMenu: {
-        enabled: true,
-      },
-      dockMenu: {
-        enabled: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  appMenu: {
+    enabled: true,
+  },
+  contextMenu: {
+    enabled: true,
+  },
+  dockMenu: {
+    enabled: true,
   },
 },
 ```
@@ -580,17 +565,14 @@ See [docs/menus.md](docs/menus.md) for application, context, Dock, and tray menu
 
 ## Content Security Policy
 
-CSP is applied automatically via response headers. In development a permissive policy is used (Vite HMR requires `unsafe-eval`). In production a strict policy is applied. When production uses `app.serveMode: 'protocol'`, the same CSP is added directly to the custom protocol responses as well as through Electron's session hook. Override when needed:
+CSP is applied automatically via response headers. In development a permissive policy is used (Vite HMR requires `unsafe-eval`). In production a strict policy is applied. When production uses `app.loadMode: 'protocol'`, the same CSP is added directly to the custom protocol responses as well as through Electron's session hook. Override when needed:
 
 ```typescript
-plugins: {
-  Electron: {
-    security: {
-      csp: {
-        'default-src': "'self'",
-        'connect-src': ["'self'", 'https://api.example.com'],
-      },
-    },
+// electron.config.ts
+security: {
+  csp: {
+    'default-src': "'self'",
+    'connect-src': ["'self'", 'https://api.example.com'],
   },
 },
 ```
@@ -604,17 +586,12 @@ See [docs/content-security-policy.md](docs/content-security-policy.md) for defau
 Automatic updates via `electron-updater`. Only runs in production builds.
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      autoUpdater: {
-        enabled: true,
-        channel: 'latest',
-        autoDownload: true,
-        autoInstallOnQuit: true,
-      },
-    },
-  },
+// electron.config.ts
+autoUpdater: {
+  enabled: true,
+  channel: 'latest',
+  autoDownload: true,
+  autoInstallOnQuit: true,
 },
 ```
 
@@ -635,17 +612,14 @@ See [docs/auto-updater.md](docs/auto-updater.md) for full API reference and setu
 A frameless window shown while the app is loading. Closes automatically when the renderer is ready.
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      splashScreen: {
-        image: 'splash.png',
-        width: 600,
-        height: 400,
-        backgroundColor: '#1a1a2e',
-        minDisplayTime: 1500,
-      },
-    },
+// electron.config.ts
+ui: {
+  splashScreen: {
+    image: 'assets/splash.png',
+    width: 600,
+    height: 400,
+    backgroundColor: '#1a1a2e',
+    minDisplayTime: 1500,
   },
 },
 ```
@@ -656,19 +630,18 @@ plugins: {
 
 ## Distribution
 
-From the `electron/` directory:
+From the project root:
 
 ```bash
-npm run dist:mac    # macOS — x64 + arm64 DMG
-npm run dist:win    # Windows — x64 NSIS installer
-npm run dist:linux  # Linux — x64 + arm64 AppImage
+npx cap-electron build mac    # macOS — x64 + arm64 DMG
+npx cap-electron build win    # Windows — x64 + arm64 NSIS installer
+npx cap-electron build linux  # Linux — x64 + arm64 AppImage
 ```
 
-Place `assets/icon.png` (**1024×1024** recommended) in `electron/assets/`.
-electron-builder auto-converts it to `.icns` (macOS) and `.ico` (Windows).
-For pre-built overrides add `assets/icon.icns` or `assets/icon.ico` — they take priority.
+The installers are written to `release/`. Place `icon.png` (**1024×1024** recommended) in `build/`
+in the project root; electron-builder converts it to `.icns` (macOS) and `.ico` (Windows).
 
-Use `plugins.Electron.builder` when you need to override electron-builder settings such as targets, signing, publish providers, artifact names, or platform metadata.
+Edit `electron-builder.config.ts` to change targets, signing, publish providers, artifact names, or platform metadata.
 
 See [docs/icons.md](docs/icons.md) for details on window icon vs. bundle icon, platform behavior, and the Windows icon cache.
 

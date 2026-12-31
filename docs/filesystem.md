@@ -166,7 +166,7 @@ Returns the absolute `file://` URI and filesystem path without performing any I/
 
 ### Image URLs and `Capacitor.convertFileSrc()`
 
-In production `app.serveMode: 'protocol'`, Electron maps app-owned Capacitor files
+In production `app.loadMode: 'protocol'`, Electron maps app-owned Capacitor files
 to the internal app protocol so they can be used directly in renderer URLs:
 
 ```typescript
@@ -185,16 +185,13 @@ as active app-origin content. To opt into additional trusted file types, set
 `app.protocol.capacitorFileAccess`, for example:
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      serveMode: 'protocol',
-      protocol: {
-        capacitorFileAccess: { extensions: ['.pdf', '.svg'] },
-      },
-    },
+// electron.config.ts
+app: {
+  loadMode: 'protocol',
+  protocol: {
+    capacitorFileAccess: { extensions: ['.pdf', '.svg'] },
   },
-}
+},
 ```
 
 The virtual route is only enabled for known Capacitor directories and is resolved

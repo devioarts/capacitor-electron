@@ -5,46 +5,30 @@ There are two separate icon concepts in a packaged Electron app:
 | | **Window icon** | **App bundle icon** |
 |---|---|---|
 | Where it appears | Title bar, taskbar (Windows/Linux), macOS Dock at runtime | OS file explorer, installer, Start Menu, Finder, `.exe`/`.app` file |
-| How to configure | `plugins.Electron.browserWindow.icon` in `capacitor.config.ts` | `assets/icon.png` picked up by the default builder config, or `plugins.Electron.builder` overrides |
+| How to configure | `browserWindow.icon` in `electron.config.ts` | `build/icon.png`, picked up by electron-builder, or `icon` in `electron-builder.config.ts` |
 | Format | Any image (PNG recommended) | PNG 512×512 minimum, 1024×1024 recommended; optional `.icns`/`.ico` overrides |
 
 ---
 
-## Window icon (`plugins.Electron.browserWindow.icon`)
+## Window icon (`browserWindow.icon`)
 
-Set in `capacitor.config.ts`. Use just the **filename** when the file already lives in
-`electron/assets/`:
-
-```json
-{
-  "plugins": {
-    "Electron": {
-      "browserWindow": {
-        "icon": "icon.png"
-      }
-    }
-  }
-}
+```typescript
+// electron.config.ts
+browserWindow: {
+  icon: 'assets/icon.png',
+},
 ```
 
-You can also use a leading slash to reference a file from the project root. During
-`cap-electron sync`, the file is copied into `electron/assets/` and the generated
-`electron/capacitor.config.json` is rewritten to the copied filename:
+Image paths are relative to the project root. Add the folder to `files` in
+`electron-builder.config.ts` so the packaged app contains it:
 
-```json
-{
-  "plugins": {
-    "Electron": {
-      "browserWindow": {
-        "icon": "/public/assets/icon.png"
-      }
-    }
-  }
-}
+```typescript
+// electron-builder.config.ts
+files: [
+  // ...the generated entries
+  'assets/**/*',
+],
 ```
-
-This copies `public/assets/icon.png` to `electron/assets/icon.png` and writes
-`"browserWindow": { "icon": "icon.png" }` in the Electron config.
 
 **Platform behavior:**
 - **Windows** — shown in the window title bar and taskbar button
@@ -53,40 +37,27 @@ This copies `public/assets/icon.png` to `electron/assets/icon.png` and writes
 
 ---
 
-## App bundle icon (`plugins.Electron.builder`)
+## App bundle icon (`electron-builder.config.ts`)
 
 The bundle icon (shown in Finder, Explorer, the installer, and the `.exe`/`.app` file itself)
-is configured via electron-builder — not at runtime. The template provides defaults, and
-`plugins.Electron.builder` can override any electron-builder option.
+is configured via electron-builder, not at runtime. Place `icon.png` (minimum 512×512,
+recommended **1024×1024**) in `build/` in the project root, electron-builder's default resources
+folder. It converts the image to the format each platform needs:
 
-Place `assets/icon.png` (minimum 512×512, recommended **1024×1024**) in `electron/assets/`.
-electron-builder can convert it to the required platform formats:
-
-| Platform | Used by electron-builder | Override file |
+| Platform | Default file | Override file |
 |---|---|---|
-| macOS | `assets/icon.png` | `assets/icon.icns` |
-| Windows | `assets/icon.png` | `assets/icon.ico` |
-| Linux | `assets/icon.png` | — |
+| macOS | `build/icon.png` | `build/icon.icns` |
+| Windows | `build/icon.png` | `build/icon.ico` |
+| Linux | `build/icon.png` | — |
 
-If Windows still shows the Electron icon, first check `electron-builder.config.ts`: executable
-resource editing must be enabled. This template uses `win.signExecutable: false` to skip
-code signing while still allowing electron-builder to write the icon and metadata into
-the `.exe`. Do not use `win.signAndEditExecutable: false` unless you intentionally want
-to disable icon/metadata editing too.
+To use another path, set `icon` in `electron-builder.config.ts`, at the top level or under
+`mac`, `win`, or `linux`.
 
-For deterministic Windows output, you can also provide a real multi-size `assets/icon.ico`.
+If Windows still shows the Electron icon, check that `win.signAndEditExecutable` is not `false`:
+that option also stops electron-builder from writing the icon and metadata into the `.exe`.
+
+For deterministic Windows output, you can also provide a real multi-size `build/icon.ico`.
 Recommended embedded sizes: 16, 24, 32, 48, 64, 128, and 256 px.
-
-### Recommended file structure
-
-```
-electron/
-  assets/
-    icon.png        ← 1024×1024, used for package icons + runtime window icon
-    splash.png      ← splash screen image (optional)
-    icon.icns       ← optional macOS override
-    icon.ico        ← optional Windows .exe / installer icon override
-```
 
 ---
 

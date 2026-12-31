@@ -10,38 +10,28 @@ Automatic application updates via `electron-updater` from the `electron-builder`
 
 ### 1. Configure electron-builder
 
-Set `plugins.Electron.builder.publish` so `electron-updater` knows where to check for updates. Example using GitHub Releases:
+Set `publish` in `electron-builder.config.ts` so `electron-updater` knows where to check for updates. Example using GitHub Releases:
 
 ```typescript
-plugins: {
-  Electron: {
-    builder: {
-      publish: {
-        provider: 'github',
-        owner: 'your-org',
-        repo: 'your-repo',
-      },
-    },
-  },
+// electron-builder.config.ts
+publish: {
+  provider: 'github',
+  owner: 'your-org',
+  repo: 'your-repo',
 },
 ```
 
 See the [electron-builder publish docs](https://www.electron.build/docs/publish/) for S3, generic HTTP server, and other providers.
 
-### 2. Enable the updater in `capacitor.config.ts`
+### 2. Enable the updater in `electron.config.ts`
 
 ```typescript
-plugins: {
-  Electron: {
-    app: {
-      autoUpdater: {
-        enabled: true,
-        channel: 'latest',
-        autoDownload: true,
-        autoInstallOnQuit: true,
-      },
-    },
-  },
+// electron.config.ts
+autoUpdater: {
+  enabled: true,
+  channel: 'latest',
+  autoDownload: true,
+  autoInstallOnQuit: true,
 },
 ```
 
@@ -64,16 +54,16 @@ unsub();
 
 ## Configuration options
 
-All options live under `plugins.Electron.app.autoUpdater` in `capacitor.config.ts`.
+All options live under `autoUpdater` in `electron.config.ts`.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `app.autoUpdater.enabled` | `boolean` | `false` | Enable the auto-updater. Must be `true` for anything to run. |
-| `app.autoUpdater.channel` | `'latest' \| 'beta' \| 'alpha'` | `'latest'` | Update channel to follow |
-| `app.autoUpdater.autoDownload` | `boolean` | `false` | Automatically download update when one is found |
-| `app.autoUpdater.autoInstallOnQuit` | `boolean` | `true` | Install downloaded update when the app quits |
-| `app.autoUpdater.allowPrerelease` | `boolean` | `false` | Include pre-release versions |
-| `app.autoUpdater.allowDowngrade` | `boolean` | `false` | Allow installing an older version |
+| `autoUpdater.enabled` | `boolean` | `false` | Enable the auto-updater. Must be `true` for anything to run. |
+| `autoUpdater.channel` | `'latest' \| 'beta' \| 'alpha'` | `'latest'` | Update channel to follow |
+| `autoUpdater.autoDownload` | `boolean` | `false` | Automatically download update when one is found |
+| `autoUpdater.autoInstallOnQuit` | `boolean` | `true` | Install downloaded update when the app quits |
+| `autoUpdater.allowPrerelease` | `boolean` | `false` | Include pre-release versions |
+| `autoUpdater.allowDowngrade` | `boolean` | `false` | Allow installing an older version |
 
 ---
 

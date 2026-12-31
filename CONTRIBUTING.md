@@ -20,7 +20,7 @@ npm install
 npm run build
 ```
 
-The build compiles CLI scripts, shared types, and packs the template into `template-electron.tar.gz`.
+The build compiles the CLI scripts, the main/preload adapter, and the shared types.
 
 ---
 
@@ -29,9 +29,10 @@ The build compiles CLI scripts, shared types, and packs the template into `templ
 ```
 src/
   cli/               ← cap-electron CLI commands
-  shared/            ← exported TypeScript types (ElectronConfig, etc.)
-  template-electron/ ← the electron/ folder scaffolded into user projects
+  adapter/           ← main-process and preload code bundled into user projects
+  shared/            ← exported TypeScript types (PluginSettings, etc.)
   template-plugin/   ← starter template for plugin authors
+templates/electron/  ← Capacitor-specific files scaffolded into user projects
 scripts/
   build.ts           ← build orchestrator
 docs/                ← feature documentation
@@ -55,17 +56,17 @@ npx cap-electron add
 npx cap-electron open
 ```
 
-Changes to CLI scripts require a rebuild (`npm run build`) before they take effect. Changes to the template require a rebuild + a fresh `cap-electron add` (or manually copying changed files into your test project's `electron/` folder).
+Changes to CLI scripts require a rebuild (`npm run build`) before they take effect. Changes to the template require a fresh `cap-electron add` (or manually copying changed files into your test project's `electron/` folder).
 
 ---
 
 ## Template changes
 
-The template lives in `src/template-electron/`. It is packed into `template-electron.tar.gz` on every build.
+`templates/electron/` holds only the Capacitor-specific files. `cap-electron add` takes everything else (`main.ts`, `preload.ts`, `user/`, `plugins/`, `electron.config.ts`, `electron-builder.config.ts`) from the installed `@devioarts/electron` package and adapts it in `src/cli/main-preload-inject.ts` and `src/cli/project-config.ts`.
 
-Files under `src/user/` (shortcuts, tray menu, plugin registrations) are user-editable and are **never overwritten** by `cap-electron sync`. Keep this guarantee — do not add sync logic that touches `src/user/`.
+Files under `electron/user/` and `electron/capacitor-plugins/user/` are user-editable and are **never overwritten** by `cap-electron sync`. Keep this guarantee.
 
-Files under `src/system/generated/` are **always overwritten** by `cap-electron sync`. Never add hand-written code there.
+Files under `electron/capacitor-plugins/generated/` are **always overwritten** by `cap-electron sync`. Never add hand-written code there.
 
 ---
 
@@ -91,7 +92,7 @@ When adding a feature that has user-facing configuration, also update the config
 - TypeScript strict mode (`strict: true` in `tsconfig.json`).
 - ESM throughout in the CLI and shared package (`"type": "module"` in `package.json`).
 - The Electron template uses CommonJS (`"type": "commonjs"`) because Electron's main process requires CJS.
-- No external runtime dependencies beyond `tar` (used for the template archive). Keep the CLI lean.
+- No external runtime dependencies beyond `@devioarts/electron` and `esbuild`. Keep the CLI lean.
 - Comments in English. JSDoc on exported functions.
 
 ---

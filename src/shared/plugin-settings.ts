@@ -37,7 +37,7 @@ export interface PluginSettings {
    * Names of `capacitor.config` plugin sections that this plugin reads at runtime.
    *
    * `cap-electron sync` copies only a small fixed set of top-level keys (appId, appName,
-   * webDir, backgroundColor) plus `plugins.Electron` into `electron/capacitor.config.json`.
+   * webDir, backgroundColor) into `electron/capacitor.config.json`.
    * If your plugin reads its own section from that file (e.g. `plugins.CapacitorSQLite`),
    * list it here so the sync script includes it automatically.
    *

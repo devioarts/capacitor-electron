@@ -7,30 +7,17 @@ Official references: [Capacitor Browser API](https://capacitorjs.com/docs/apis/b
 - `Browser.open()` accepts only `http://` and `https://` and opens an Electron-owned browser window.
 - `InAppBrowser.openInExternalBrowser()` and `openInSystemBrowser()` use Electron `shell.openExternal()`.
 - `InAppBrowser.openInWebView()` opens an Electron-owned browser window with events.
-- `AppLauncher.openUrl()` accepts `http://`, `https://`, and custom schemes explicitly listed in `plugins.Electron.app.appLauncherSchemes`.
+- `AppLauncher.openUrl()` accepts `http://`, `https://`, and custom schemes explicitly listed in `app.appLauncherSchemes`.
 
 No extra configuration required for Browser or for AppLauncher web URLs — install either plugin and it works on Electron out of the box.
 
 Custom AppLauncher schemes are disabled by default. This mirrors the platform declaration model used by Capacitor on iOS (`LSApplicationQueriesSchemes`) and Android (`queries`): declare only schemes your app deliberately needs to query or open.
 
 ```typescript
-// capacitor.config.ts
-import type { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  appId: 'com.example.app',
-  appName: 'Example',
-  webDir: 'dist',
-  plugins: {
-    Electron: {
-      app: {
-        appLauncherSchemes: ['myotherapp', 'slack'],
-      },
-    },
-  },
-};
-
-export default config;
+// electron.config.ts
+app: {
+  appLauncherSchemes: ['myotherapp', 'slack'],
+},
 ```
 
 ---
@@ -105,7 +92,7 @@ Opens a URL or deep-link URI in the appropriate app. Electron delegates the hand
 import { AppLauncher } from '@capacitor/app-launcher';
 
 const { completed } = await AppLauncher.openUrl({ url: 'https://example.com' });
-// or a custom scheme listed in plugins.Electron.app.appLauncherSchemes:
+// or a custom scheme listed in app.appLauncherSchemes:
 const { completed } = await AppLauncher.openUrl({ url: 'myotherapp://action/open' });
 ```
 
@@ -113,7 +100,7 @@ const { completed } = await AppLauncher.openUrl({ url: 'myotherapp://action/open
 
 #### `canOpenUrl(options)`
 
-Returns `{ value: false }` when the URL scheme is rejected by the local policy. Returns `{ value: true }` for `http://`, `https://`, or a custom scheme listed in `plugins.Electron.app.appLauncherSchemes`.
+Returns `{ value: false }` when the URL scheme is rejected by the local policy. Returns `{ value: true }` for `http://`, `https://`, or a custom scheme listed in `app.appLauncherSchemes`.
 
 Electron has no reliable API to check whether a URL scheme is actually registered on the system, so `{ value: true }` means "allowed by config", not "installed".
 
@@ -121,7 +108,7 @@ The Android-only package-name form such as `com.twitter.android` is not supporte
 
 ```typescript
 const { value } = await AppLauncher.canOpenUrl({ url: 'myapp://...' });
-// value is true only if 'myapp' is listed in plugins.Electron.app.appLauncherSchemes
+// value is true only if 'myapp' is listed in app.appLauncherSchemes
 ```
 
 #### `openUrl(options)`

@@ -9,37 +9,34 @@ hidden and appears atomically when the splash closes — users never see a parti
 
 ### 1. Add an image
 
-Place a splash image in `electron/assets/`:
+Place a splash image in the project, for example `assets/splash.png`.
+Image paths are relative to the project root. Add the folder to `files` in
+`electron-builder.config.ts` so the packaged app contains it:
 
-```
-electron/
-  assets/
-    splash.png   ← or any filename / format you like
+```typescript
+// electron-builder.config.ts
+files: [
+  // ...the generated entries
+  'assets/**/*',
+],
 ```
 
 Supported formats: PNG, JPEG, WebP, GIF, SVG. The image is loaded directly from disk —
 no base64 encoding — so even a multi-megabyte file displays instantly.
 
-### 2. Configure in `capacitor.config.ts`
+### 2. Configure in `electron.config.ts`
 
-Use just the **filename** — `assets/` is always the base directory:
-
-```json
-{
-  "plugins": {
-    "Electron": {
-      "ui": {
-        "splashScreen": {
-          "image": "splash.png",
-          "width": 600,
-          "height": 400,
-          "backgroundColor": "#1a1a2e",
-          "minDisplayTime": 1500
-        }
-      }
-    }
-  }
-}
+```typescript
+// electron.config.ts
+ui: {
+  splashScreen: {
+    image: 'assets/splash.png',
+    width: 600,
+    height: 400,
+    backgroundColor: '#1a1a2e',
+    minDisplayTime: 1500,
+  },
+},
 ```
 
 That's it — no code changes required in `main.ts` or the renderer.
@@ -48,11 +45,11 @@ That's it — no code changes required in `main.ts` or the renderer.
 
 ## Configuration options
 
-All options live under `plugins.Electron.ui.splashScreen` in `capacitor.config.ts`.
+All options live under `ui.splashScreen` in `electron.config.ts`.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `ui.splashScreen.image` | `string` | — | **Required.** Splash image asset. Use `splash.png` for `electron/assets/splash.png`, or `/public/assets/splash.png` to copy from the project root during sync. Omitting this disables the splash screen entirely. |
+| `ui.splashScreen.image` | `string` | — | **Required.** Path to the splash image, relative to the project root. Omitting this disables the splash screen entirely. |
 | `ui.splashScreen.width` | `number` | `400` | Width of the splash window in px |
 | `ui.splashScreen.height` | `number` | `300` | Height of the splash window in px |
 | `ui.splashScreen.backgroundColor` | `string` | `'#ffffff'` | Window background color (`#rgb`, `#rrggbb`, CSS color name, `rgb(...)`, `rgba(...)`, `hsl(...)`, `hsla(...)`, or `'transparent'`) |
@@ -83,20 +80,14 @@ The main window never shows before the splash closes, so there is no visible ove
 - `backgroundColor: 'transparent'` enables a transparent window — works best with a PNG
   that has an alpha channel.
 - The splash is shown in both development and production. Configure `ui.splashScreen` only
-  in environments where you want it, or conditionally in `capacitor.config.ts`:
+  in environments where you want it, or conditionally in `electron.config.ts`:
 
   ```ts
-  const isDev = process.env.NODE_ENV === 'development';
-  export default defineConfig({
-    plugins: {
-      Electron: {
-        ui: {
-          splashScreen: isDev ? undefined : {
-            image: 'splash.png',
-            minDisplayTime: 2000,
-          },
-        },
-      },
+  // This file is bundled into the main process, so runtime checks work here.
+  ui: {
+    splashScreen: process.env.NODE_ENV === 'development' ? undefined : {
+      image: 'assets/splash.png',
+      minDisplayTime: 2000,
     },
-  });
+  },
   ```

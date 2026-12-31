@@ -65,8 +65,9 @@ capacitor-electron/
 │   └── (main.ts/preload.ts are no longer templated here — sourced unmodified from
 │        the installed @devioarts/electron package's own templates/electron/ and
 │        injected via src/cli/main-preload-inject.ts. electron/user/, electron/plugins/,
-│        electron.config.ts, electron-builder.config.ts, tsconfig.electron.json are also
-│        sourced directly from that package, unmodified.)
+│        and tsconfig.electron.json are also sourced from that package, unmodified;
+│        electron.config.ts and electron-builder.config.ts get the Capacitor identity,
+│        see src/cli/project-config.ts.)
 └── scripts/
     └── build.ts          ← build script: tsc + esbuild (CJS variants + CLI bundling)
 ```
@@ -118,8 +119,8 @@ thrown `Error`.
 
 | Generated file | What it does |
 |---|---|
-| `plugins/generated/preload.ts` | Declares which methods and events the plugin exposes — used by the preload IPC bridge |
-| `plugins/generated/main.ts` | Calls `registerPlugin()` for each discovered plugin in the main process |
+| `capacitor-plugins/generated/preload.ts` | Declares which methods and events the plugin exposes — used by the preload IPC bridge |
+| `capacitor-plugins/generated/main.ts` | Calls `registerPlugin()` for each discovered plugin in the main process |
 
 Plugin descriptors provide data, not raw code. The generator validates plugin class,
 method, event, and config-section names, imports `{ pluginClass }` from
@@ -130,8 +131,8 @@ Legacy `imports` and `beforeRegister` descriptor fields are ignored.
 
 Users can also register plugins without `cap-electron sync` by editing the `user/` files directly. These files are never overwritten:
 
-- `plugins/user/preload.ts` — preload side
-- `plugins/user/main.ts` — main-process side
+- `capacitor-plugins/user/preload.ts` — preload side
+- `capacitor-plugins/user/main.ts` — main-process side
 
 ### Event lifecycle (`onAdd` / `onRemove`)
 
@@ -192,9 +193,9 @@ capacitor.config.ts   (project root — appId, appName, webDir, other plugins' c
   cap-electron sync
          │
          ├─ writes → electron/capacitor.config.json   (appId/appName/webDir + config
-         │                                              sections only — read at CLI time
-         │                                              by cap-electron copy/run, not by
-         │                                              electron/main.ts itself)
+         │                                              sections only — read by cap-electron copy
+         │                                              and, packaged into the app root, by
+         │                                              plugins at runtime)
          ├─ writes → electron/capacitor-plugins/generated/   (Capacitor plugin IPC bridge code)
          └─ runs   → dae sync   (regenerates electron/plugins/generated/ for
                                   @devioarts/electron-native third-party plugins)
@@ -222,5 +223,5 @@ The Capacitor CLI sets the `CAPACITOR_CONFIG` environment variable when running 
 - In production `file` mode, the preload bridge remains trusted only while the renderer URL points inside the packaged app root (`resources/app/`). Navigating the main window to another local HTML file does not grant that file privileged IPC.
 - `window.Electron.*` and plugin IPC handlers are protected by a shared sender-origin check. External managed windows opened with `url` do not receive the preload bridge, cannot spawn child Electron windows via `window.open()`, and only hand non-web URLs to the OS when their scheme is explicitly configured. Any privileged IPC sent from an untrusted frame is rejected.
 - Known limitation: plugin events and main-process error events are currently broadcast to every open `BrowserWindow`. External windows do not receive the preload bridge, so they cannot normally observe those events, but the broadcast target is broader than the app trust model. A future hardening pass should track trusted app `webContents` IDs and emit only to the main app window plus trusted internal `appPath` windows.
-- CSP is injected via response headers before the first window loads. In `serveMode: 'protocol'`, the custom app protocol also writes the same CSP header directly onto its own responses, including error responses. In production, the default policy allows no external sources, no `eval`, and no inline scripts beyond styles.
+- CSP is injected via response headers before the first window loads. In `loadMode: 'protocol'`, the custom app protocol also writes the same CSP header directly onto its own responses, including error responses. In production, the default policy allows no external sources, no `eval`, and no inline scripts beyond styles.
 - The single-instance lock is on by default — a second launch focuses the existing window instead of creating a new process, which prevents UI state duplication.

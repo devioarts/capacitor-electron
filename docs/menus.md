@@ -15,16 +15,13 @@ All files under `electron/user/menu/` are safe to edit and are not overwritten b
 
 ## Application Menu
 
-Set `ui.appMenu.enabled` under `plugins.Electron` in `capacitor.config.ts`.
+Set `ui.appMenu.enabled` in `electron.config.ts`.
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      appMenu: {
-        enabled: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  appMenu: {
+    enabled: true,
   },
 },
 ```
@@ -34,7 +31,7 @@ When `ui.appMenu.enabled` is `true`, Capacitor Electron calls `electron/user/men
 ```typescript
 // electron/user/menu/app.ts
 import type { MenuItemConstructorOptions } from 'electron';
-import type { MenuContext } from '../../system/static/electron-api/menu-main';
+import type { MenuContext } from '@devioarts/electron/main';
 
 export function appMenu(ctx: MenuContext): MenuItemConstructorOptions[] {
   return [
@@ -59,15 +56,12 @@ export function appMenu(ctx: MenuContext): MenuItemConstructorOptions[] {
 The template `electron/user/menu/app.ts` ships with an editable example menu. Return `null` from that file when you want to use this built-in preset instead.
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      appMenu: {
-        enabled: true,
-        editMenu: true,
-        viewMenu: false,
-      },
-    },
+// electron.config.ts
+ui: {
+  appMenu: {
+    enabled: true,
+    editMenu: true,
+    viewMenu: false,
   },
 },
 ```
@@ -84,13 +78,10 @@ In development, `viewMenu` is always included for the built-in preset so Reload 
 ### Hide The Menu
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      appMenu: {
-        hide: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  appMenu: {
+    hide: true,
   },
 },
 ```
@@ -104,13 +95,10 @@ On macOS a minimal App menu with Quit is kept so Cmd+Q continues to work. On Win
 Enable renderer context menus with `ui.contextMenu.enabled`.
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      contextMenu: {
-        enabled: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  contextMenu: {
+    enabled: true,
   },
 },
 ```
@@ -123,7 +111,7 @@ Then edit `electron/user/menu/context.ts`:
 
 ```typescript
 import type { MenuItemConstructorOptions } from 'electron';
-import type { ContextMenuContext } from '../../system/static/electron-api/menu-main';
+import type { ContextMenuContext } from '@devioarts/electron/main';
 
 export function contextMenu(ctx: ContextMenuContext): MenuItemConstructorOptions[] | null {
   if (ctx.target?.id === 'settings-card') {
@@ -241,13 +229,10 @@ unsubscribe();
 Dock menus are macOS-only. Enable them with `ui.dockMenu.enabled`.
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      dockMenu: {
-        enabled: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  dockMenu: {
+    enabled: true,
   },
 },
 ```
@@ -261,7 +246,7 @@ Then edit `electron/user/menu/dock.ts`:
 
 ```typescript
 import type { MenuItemConstructorOptions } from 'electron';
-import type { MenuContext } from '../../system/static/electron-api/menu-main';
+import type { MenuContext } from '@devioarts/electron/main';
 
 export function dockMenu(ctx: MenuContext): MenuItemConstructorOptions[] {
   return [

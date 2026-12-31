@@ -6,25 +6,18 @@ Show an icon in the system tray (Windows taskbar, macOS menu bar, Linux). Useful
 
 ## Enable the tray
 
-In `capacitor.config.ts`:
+In `electron.config.ts`:
 
 ```typescript
-import { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  plugins: {
-    Electron: {
-      ui: {
-        trayMenu: {
-          enabled: true,
-          icon: 'tray.png',
-          tooltip: 'My App',
-          minimizeToTray: true,
-        },
-      },
-    },
+// electron.config.ts
+ui: {
+  trayMenu: {
+    enabled: true,
+    icon: 'assets/tray.png',
+    tooltip: 'My App',
+    minimizeToTray: true,
   },
-};
+},
 ```
 
 ### Options
@@ -32,7 +25,7 @@ const config: CapacitorConfig = {
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `ui.trayMenu.enabled` | `boolean` | `false` | Enable the tray icon and read `electron/user/menu/tray.ts` |
-| `ui.trayMenu.icon` | `string` | — | Tray icon asset. Use `'tray.png'` for `electron/assets/tray.png`, or `'/public/assets/tray.png'` to copy from the project root during sync. Falls back to the window icon (`browserWindow.icon`). |
+| `ui.trayMenu.icon` | `string` | — | Path to the tray icon, relative to the project root. Falls back to the window icon (`browserWindow.icon`). |
 | `ui.trayMenu.tooltip` | `string` | — | Tooltip shown on hover |
 | `ui.trayMenu.minimizeToTray` | `boolean` | `false` | Hide the window instead of quitting when the user clicks the close button |
 
@@ -44,7 +37,7 @@ Edit `electron/user/menu/tray.ts` — this file is never overwritten by `cap-ele
 
 ```typescript
 import { app, type MenuItemConstructorOptions } from 'electron';
-import type { TrayMenuContext } from '../../system/static/electron-api/tray-main';
+import type { TrayMenuContext } from '@devioarts/electron/main';
 
 export function trayMenu(ctx: TrayMenuContext): MenuItemConstructorOptions[] {
   return [
@@ -68,7 +61,7 @@ The function returns a normal Electron `Menu.buildFromTemplate()` template, so r
 
 ```typescript
 import { app, nativeImage, type MenuItemConstructorOptions } from 'electron';
-import type { TrayMenuContext } from '../../system/static/electron-api/tray-main';
+import type { TrayMenuContext } from '@devioarts/electron/main';
 
 export function trayMenu(ctx: TrayMenuContext): MenuItemConstructorOptions[] {
   const green = nativeImage.createFromDataURL('data:image/png;base64,...');
@@ -142,9 +135,16 @@ When `minimizeToTray: true`:
 - **Windows / Linux** — use a PNG (typically 16×16 or 32×32 px)
 - **macOS** — use a template image: a monochrome PNG named `tray.png` with a `tray@2x.png` at 2× the size. macOS automatically applies the correct color for light/dark mode when the image is a template image (transparent background, black shapes)
 
-Place icons in `electron/assets/` and reference them by filename (e.g. `'tray.png'`), or use
-a leading slash to copy from the project root during `cap-electron sync`
-(e.g. `'/public/assets/tray.png'`).
+Image paths are relative to the project root. Add the folder to `files` in
+`electron-builder.config.ts` so the packaged app contains it:
+
+```typescript
+// electron-builder.config.ts
+files: [
+  // ...the generated entries
+  'assets/**/*',
+],
+```
 
 ---
 
@@ -153,17 +153,14 @@ a leading slash to copy from the project root during `cap-electron sync`
 For a pure menu-bar app with no Dock icon, enable `ui.dockMenu.hideIcon`:
 
 ```typescript
-plugins: {
-  Electron: {
-    ui: {
-      trayMenu: {
-        enabled: true,
-        icon: 'tray.png',
-      },
-      dockMenu: {
-        hideIcon: true,
-      },
-    },
+// electron.config.ts
+ui: {
+  trayMenu: {
+    enabled: true,
+    icon: 'assets/tray.png',
+  },
+  dockMenu: {
+    hideIcon: true,
   },
 },
 ```
