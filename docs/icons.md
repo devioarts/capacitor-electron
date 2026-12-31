@@ -5,7 +5,7 @@ There are two separate icon concepts in a packaged Electron app:
 | | **Window icon** | **App bundle icon** |
 |---|---|---|
 | Where it appears | Title bar, taskbar (Windows/Linux), macOS Dock at runtime | OS file explorer, installer, Start Menu, Finder, `.exe`/`.app` file |
-| How to configure | `browserWindow.icon` in `electron.config.ts` | `build/icon.png`, picked up by electron-builder, or `icon` in `electron-builder.config.ts` |
+| How to configure | `browserWindow.icon` in `electron.config.ts` | `assets/icon.png`, set as `icon` in `electron-builder.config.ts` |
 | Format | Any image (PNG recommended) | PNG 512×512 minimum, 1024×1024 recommended; optional `.icns`/`.ico` overrides |
 
 ---
@@ -32,23 +32,19 @@ your images are elsewhere, add their folder to `files` in `electron-builder.conf
 ## App bundle icon (`electron-builder.config.ts`)
 
 The bundle icon (shown in Finder, Explorer, the installer, and the `.exe`/`.app` file itself)
-is configured via electron-builder, not at runtime. Place `icon.png` (minimum 512×512,
-recommended **1024×1024**) in `build/` in the project root, electron-builder's default resources
-folder. It converts the image to the format each platform needs:
+is configured via electron-builder, not at runtime. `cap-electron add` creates a neutral
+`assets/icon.png`; replace it with your own (minimum 512×512, recommended **1024×1024**).
+electron-builder converts it to the format each platform needs.
 
-| Platform | Default file | Override file |
-|---|---|---|
-| macOS | `build/icon.png` | `build/icon.icns` |
-| Windows | `build/icon.png` | `build/icon.ico` |
-| Linux | `build/icon.png` | — |
+To use another file, set `icon` in `electron-builder.config.ts`, at the top level or under
+`mac` (`.icns`), `win` (`.ico`), or `linux`.
 
-To use another path, set `icon` in `electron-builder.config.ts`, at the top level or under
-`mac`, `win`, or `linux`.
+Don't set a separate `nsis.uninstallerIcon` when you build the Windows installer on macOS: the uninstaller would be corrupted and users could not uninstall or update the app.
 
 If Windows still shows the Electron icon, check that `win.signAndEditExecutable` is not `false`:
 that option also stops electron-builder from writing the icon and metadata into the `.exe`.
 
-For deterministic Windows output, you can also provide a real multi-size `build/icon.ico`.
+For deterministic Windows output, you can also set `win.icon` to a real multi-size `.ico`.
 Recommended embedded sizes: 16, 24, 32, 48, 64, 128, and 256 px.
 
 ---

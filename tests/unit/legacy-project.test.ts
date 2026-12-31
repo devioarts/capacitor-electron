@@ -100,6 +100,16 @@ describe('convertLegacyConfig', () => {
     expect(notes.join()).toContain('builder.files');
   });
 
+  it('uses the neutral icon only for platforms without their own, and warns about an uninstaller icon', () => {
+    expect(convert().builderConfig['icon']).toBe('assets/icon.png');
+    write('electron/assets/icon.icns');
+    expect(convert().builderConfig).toMatchObject({ icon: 'assets/icon.png', mac: { icon: 'electron/assets/icon.icns' } });
+    write('electron/assets/icon.png');
+    const { builderConfig, notes } = convert({ builder: { nsis: { uninstallerIcon: 'assets/un.ico' } } });
+    expect(builderConfig).not.toHaveProperty('icon');
+    expect(notes.join()).toContain('uninstaller');
+  });
+
   it('mentions the stricter defaults only when the project uses what they limit', () => {
     write('www/bundle.js', 'desktopCapture; navigator.usb; appPath');
     write('node_modules/x/index.js', 'new Notification("x")');

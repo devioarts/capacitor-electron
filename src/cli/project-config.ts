@@ -58,6 +58,13 @@ export function writeProjectConfigs(
     fs.writeFileSync(dest, adapt(fs.readFileSync(path.join(pkgTemplates, name), 'utf-8'), meta));
     written.push(name);
   }
+  // The builder config points to it, and an installer without an icon can't be uninstalled on Windows.
+  const icon = path.join(root, 'assets', 'icon.png');
+  if (!fs.existsSync(icon) && /['"]assets\/icon\.png['"]/.test(fs.readFileSync(path.join(root, 'electron-builder.config.ts'), 'utf-8'))) {
+    fs.mkdirSync(path.dirname(icon), { recursive: true });
+    fs.copyFileSync(path.join(pkgTemplates, 'assets', 'icon.png'), icon);
+    written.push('assets/icon.png');
+  }
   return written;
 }
 

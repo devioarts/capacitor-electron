@@ -70,6 +70,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `cap-electron upgrade` keeps a changed `electron/main.ts` or `preload.ts` as `<file>.<timestamp>.bak`, and finishes a 0.3 conversion that stopped after the old files were moved.
 - `cap-electron add` removes the unfinished `electron/` when `npm install` fails, so it can be run again.
 - `cap-electron run` stops the dev server when the terminal closes, and reads an `electron.config.ts` that imports packages.
+- Web builds that don't start from a root `index.html` get `electron-init.js` too (`src/index.html` in Angular, `public/index.html` in Create React App). `cap-electron build` fails when the packaged page doesn't load it; plugins silently used their web versions.
+- `cap-electron add` and `upgrade --all` add a neutral `assets/icon.png`. A Windows installer built on macOS without an icon had a corrupted uninstaller.
 - `cap-electron update` accepts dependencies with names npm no longer allows, such as `JSONStream`.
 
 ### Security

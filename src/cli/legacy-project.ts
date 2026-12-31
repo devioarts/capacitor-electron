@@ -114,7 +114,18 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
   const executableName = toSafeUserDataName(meta.appName, meta.appId) ?? 'app';
   const { name: author, email } = parseAuthor(electronPkg['author']);
 
+  const icons = {
+    mac: findIcon('icon.icns', 'icon.png'),
+    win: findIcon('icon.ico', 'icon.png'),
+    linux: findIcon('icon.png'),
+  };
+  if (record(overrides['nsis'])['uninstallerIcon'] !== undefined || findIcon('uninstallerIcon.ico')) {
+    notes.push('A separate uninstaller icon (nsis.uninstallerIcon or uninstallerIcon.ico) breaks the uninstaller when the Windows installer is built on macOS. Remove it, or build on Windows.');
+  }
+
   const builderConfig = merge(compact({
+    // For platforms without their own icon below; writeProjectConfigs() adds the file.
+    icon: icons.mac && icons.win && icons.linux ? undefined : 'assets/icon.png',
     directories: compact({ output: 'release', buildResources: hasAssets ? 'electron/assets' : undefined }),
     files: [
       `${webDir}/**/*`,
@@ -126,18 +137,18 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     extraResources: resources.length > 0 ? resources : undefined,
     mac: compact({
       category: 'public.app-category.utilities',
-      icon: findIcon('icon.icns', 'icon.png'),
+      icon: icons.mac,
       target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
     }),
     win: compact({
-      icon: findIcon('icon.ico', 'icon.png'),
+      icon: icons.win,
       executableName,
       artifactName: `${executableName}-Setup-\${version}-\${arch}.\${ext}`,
       target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
       signExecutable: false,
     }),
     linux: compact({
-      icon: findIcon('icon.png'),
+      icon: icons.linux,
       target: [{ target: 'AppImage', arch: ['x64', 'arm64'] }],
       category: 'Utility',
       maintainer: `${author ?? meta.appName} <${email ?? 'maintainer@example.com'}>`,

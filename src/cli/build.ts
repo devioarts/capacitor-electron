@@ -12,6 +12,8 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { findDaeCli } from './dae-resolve.js';
+import { loadElectronConfig } from './electron-config-loader.js';
+import { findInitScriptProblem } from './electron-init.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const marker = `${path.sep}node_modules${path.sep}`;
@@ -51,6 +53,14 @@ try {
   });
 } catch {
   console.error('[cap-electron] dae build failed — see output above.');
+  process.exit(1);
+}
+
+const app = ((await loadElectronConfig(capacitorRoot))['app'] ?? {}) as { distDir?: string; loadMode?: string };
+const problem = findInitScriptProblem(path.resolve(capacitorRoot, app.distDir ?? 'dist'), app.loadMode === 'file');
+if (problem) {
+  console.error(`[cap-electron] Don't release this build: ${problem}, so Capacitor plugins would use their web versions.`);
+  console.error('Add <script src="electron-init.js"></script> right after <body> in the page your web build starts from, and make sure the build copies public/electron-init.js.');
   process.exit(1);
 }
 

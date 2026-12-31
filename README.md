@@ -669,8 +669,8 @@ npx cap-electron build win    # Windows — x64 + arm64 NSIS installer
 npx cap-electron build linux  # Linux — x64 + arm64 AppImage
 ```
 
-The installers are written to `release/`. Place `icon.png` (**1024×1024** recommended) in `build/`
-in the project root; electron-builder converts it to `.icns` (macOS) and `.ico` (Windows).
+The installers are written to `release/`. Replace the neutral `assets/icon.png`
+with your own icon (**1024×1024** recommended); electron-builder converts it to `.icns` (macOS) and `.ico` (Windows).
 
 Edit `electron-builder.config.ts` to change targets, signing, publish providers, artifact names, or platform metadata.
 

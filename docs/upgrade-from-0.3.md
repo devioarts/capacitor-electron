@@ -29,6 +29,8 @@ If the command stops, for example because `npm install` failed, fix the problem 
 6. Check the stricter defaults below.
 7. Move your own code, see below.
 
+Icons from `electron/assets/` are kept. If one is missing, the command adds a neutral `assets/icon.png`; replace it with your own.
+
 `cap-electron build` now writes to `release/` in the project root.
 
 ## Stricter defaults
