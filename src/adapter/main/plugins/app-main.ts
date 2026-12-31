@@ -53,6 +53,7 @@ class App {
   }
 
   async toggleBackButtonHandler(): Promise<void> {}
+  async toggleEdgeGestureHandler(): Promise<void> {}
 }
 
 // ── Window event hooks ────────────────────────────────────────────────────────
@@ -130,6 +131,6 @@ const events: EventHooks = {
 registerPlugin(
   'App',
   new App() as unknown as AnyRecord,
-  ['getInfo', 'getState', 'exitApp', 'minimizeApp', 'getLaunchUrl', 'getAppLanguage', 'toggleBackButtonHandler'],
+  ['getInfo', 'getState', 'exitApp', 'minimizeApp', 'getLaunchUrl', 'getAppLanguage', 'toggleBackButtonHandler', 'toggleEdgeGestureHandler'],
   events,
 );

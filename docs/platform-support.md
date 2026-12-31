@@ -24,7 +24,7 @@ Official API references:
 | `App.getLaunchUrl()` | Yes | Yes | Partial | macOS and Windows cold-start deep links are captured once. Linux is supported when the desktop entry passes the URL in `argv`. |
 | `App` focus events (`appStateChange`, `resume`, `pause`) | Yes | Yes | Yes | Driven by Electron `BrowserWindow` focus/blur. |
 | `App.appUrlOpen` | Yes | Yes | Partial | Linux links can arrive via `argv`/`second-instance`; desktop entry registration controls whether the OS passes the URL. |
-| `App.toggleBackButtonHandler()`, `backButton`, `appRestoredResult` | No-op | No-op | No-op | Android-only behavior with no desktop equivalent. |
+| `App.toggleBackButtonHandler()`, `backButton`, `toggleEdgeGestureHandler()`, `edgeGesture`, `appRestoredResult` | No-op | No-op | No-op | Mobile-only behavior with no desktop equivalent. |
 | `Browser.open()`, `close()` | Yes | Yes | Yes | Opens an Electron-owned web window for `http`/`https` URLs. |
 | `InAppBrowser.openInExternalBrowser()` | Yes | Yes | Yes | Uses `shell.openExternal()` for `http`/`https` URLs. |
 | `InAppBrowser.openInSystemBrowser()` | Yes | Yes | Yes | Same Electron behavior as external browser mode. |

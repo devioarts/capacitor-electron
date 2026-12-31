@@ -150,7 +150,7 @@
   // ── Built-in Capacitor plugin headers (static) ────────────────────────────
 
   var BUILTIN = [
-    ph('App',         ['getInfo','getState','exitApp','minimizeApp','getLaunchUrl','getAppLanguage','toggleBackButtonHandler'], true),
+    ph('App',         ['getInfo','getState','exitApp','minimizeApp','getLaunchUrl','getAppLanguage','toggleBackButtonHandler','toggleEdgeGestureHandler'], true),
     ph('ActionSheet', ['showActions'], false),
     ph('Dialog',      ['alert','confirm','prompt'], false),
     ph('Browser',     ['open','close'], true),
@@ -178,8 +178,8 @@
     ph('FileTransfer', ['downloadFile','uploadFile'], true),
     ph('PrivacyScreen', ['enable','disable','isEnabled'], false),
     ph('LocalNotifications', [
-      'schedule','cancel','getPending',
-      'getDeliveredNotifications','removeDeliveredNotifications','removeAllDeliveredNotifications',
+      'schedule','update','cancel','cancelAll','getPending','getByIds','getAll',
+      'getDeliveredNotifications','removeDeliveredNotifications','removeDeliveredNotificationsById','removeAllDeliveredNotifications',
       'registerActionTypes',
       'checkPermissions','requestPermissions',
       'checkExactNotificationSetting','changeExactNotificationSetting',

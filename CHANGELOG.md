@@ -22,6 +22,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Added `./main` and `./preload` package exports: `bootstrapAppIdentity`, `setCapacitorRuntimeConfig`/`getCapacitorRuntimeConfig`, `createCapacitorProtocolFileResolver`, `createCapacitorPreloadBridge`, plus the Capacitor plugin-IPC helpers (`registerPlugin`, `emitPluginEvent`, `getMainWindow`, ...).
 - `electron/package.json` now depends on `@devioarts/electron` in addition to `@devioarts/capacitor-electron`.
 
+### Added
+- Capacitor 9 support; Capacitor 8 keeps working (`@capacitor/cli` peer range stays `>=8.0.0`). The playground and tests now use Capacitor 9.
+- `LocalNotifications.update()`, `cancelAll()`, `getAll()`, `getByIds()` and `removeDeliveredNotificationsById()` (`@capacitor/local-notifications` 8.3+), and a no-op `App.toggleEdgeGestureHandler()` (`@capacitor/app` 9).
+
 ### Fixed
 - Scaffolded `template-electron`/`templates` code is now typechecked as part of `npm run typecheck` and `npm run build` (previously excluded — see AUDIT.md N9), which surfaced and fixed a real type error in `app.setVersion()` usage and an unsound array destructure in the InAppBrowser toolbar layout code.
 - Generated projects now get a `typescript` devDependency in `electron/package.json` (previously missing, causing `tsc: command not found` in scaffolded projects — AUDIT.md N9).

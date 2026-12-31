@@ -226,6 +226,48 @@ describe('cancel', () => {
   });
 });
 
+// ── @capacitor/local-notifications 8.3+ methods ───────────────────────────────
+
+describe('update, cancelAll, getAll, getByIds, removeDeliveredNotificationsById', () => {
+  const later = (id: number, title: string, ms = 10_000) => ({ id, title, schedule: { at: new Date(Date.now() + ms) } });
+
+  it('update reschedules pending notifications and ignores unknown ids', async () => {
+    vi.useFakeTimers();
+    const ln = new LocalNotifications();
+    await ln.schedule({ notifications: [later(70, 'Old')] });
+    expect(await ln.update({ notifications: [later(70, 'New', 20_000), later(71, 'Unknown')] }))
+      .toEqual({ notifications: [{ id: 70 }] });
+    expect((await ln.getPending()).notifications.map((n) => n.title)).toEqual(['New']);
+    vi.advanceTimersByTime(15_000);
+    expect(showSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5_000);
+    expect(showSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelAll stops everything pending', async () => {
+    vi.useFakeTimers();
+    const ln = new LocalNotifications();
+    await ln.schedule({ notifications: [later(72, 'A'), later(73, 'B')] });
+    await ln.cancelAll();
+    vi.advanceTimersByTime(20_000);
+    expect(showSpy).not.toHaveBeenCalled();
+    expect((await ln.getPending()).notifications).toEqual([]);
+  });
+
+  it('getAll filters by state, getByIds spans both, removal by id touches only delivered', async () => {
+    vi.useFakeTimers();
+    const ln = new LocalNotifications();
+    await ln.schedule({ notifications: [later(74, 'Pending'), { id: 75, title: 'Shown' }] });
+    const ids = (r: { notifications: { id: number }[] }) => r.notifications.map((n) => n.id);
+    expect(ids(await ln.getAll())).toEqual([74, 75]);
+    expect(ids(await ln.getAll({ state: 'SCHEDULED' }))).toEqual([74]);
+    expect(ids(await ln.getAll({ state: 'TRIGGERED' }))).toEqual([75]);
+    expect(ids(await ln.getByIds({ ids: [75, 999] }))).toEqual([75]);
+    await ln.removeDeliveredNotificationsById({ ids: [74, 75] });
+    expect(ids(await ln.getAll())).toEqual([74]);
+  });
+});
+
 // ── getDeliveredNotifications / removeDelivered ────────────────────────────────
 
 describe('getDeliveredNotifications + removeDeliveredNotifications', () => {

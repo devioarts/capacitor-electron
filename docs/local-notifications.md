@@ -144,9 +144,13 @@ await LocalNotifications.addListener('localNotificationActionPerformed', ({ noti
 |---|---|---|
 | `schedule()` | ✓ | Supports immediate, `at`, `every` + `count` + `repeats` |
 | `cancel()` | ✓ | Cancels pending timers by id |
+| `cancelAll()` | ✓ | Cancels all pending timers |
+| `update()` | ✓ | Reschedules pending notifications by id; unknown ids are ignored |
+| `getByIds()` / `getAll()` | ✓ | Pending and delivered; `getAll()` accepts the `state` filter |
 | `getPending()` | ✓ | In-memory list — resets on restart |
 | `getDeliveredNotifications()` | ✓ | In-memory list — resets on restart |
 | `removeDeliveredNotifications()` | ✓ | Removes from in-memory list only |
+| `removeDeliveredNotificationsById()` | ✓ | Removes from in-memory list only |
 | `removeAllDeliveredNotifications()` | ✓ | Clears in-memory list |
 | `registerActionTypes()` | stub | No-op — action buttons not supported |
 | `checkPermissions()` | ✓ | Always returns `granted` |

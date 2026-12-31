@@ -190,6 +190,16 @@ export class LocalNotifications {
     }
   }
 
+  async cancelAll(): Promise<void> {
+    for (const id of [...timers.keys()]) cancelById(id);
+  }
+
+  async update(opts: Record<string, unknown>): Promise<{ notifications: { id: number }[] }> {
+    const notifications = ((opts['notifications'] as NotifSchema[] | undefined) ?? []).filter((n) => pending.has(n.id));
+    await this.schedule({ notifications });
+    return { notifications: notifications.map(({ id }) => ({ id })) };
+  }
+
   async getPending(): Promise<{ notifications: NotifSchema[] }> {
     return { notifications: [...pending.values()] };
   }
@@ -201,6 +211,27 @@ export class LocalNotifications {
   async removeDeliveredNotifications(opts: Record<string, unknown>): Promise<void> {
     const ids = new Set(((opts['notifications'] as { id: number }[] | undefined) ?? []).map((n) => n.id));
     delivered.splice(0, delivered.length, ...delivered.filter((n) => !ids.has(n.id)));
+  }
+
+  async removeDeliveredNotificationsById(opts: Record<string, unknown>): Promise<void> {
+    const ids = (opts['ids'] as number[] | undefined) ?? [];
+    await this.removeDeliveredNotifications({ notifications: ids.map((id) => ({ id })) });
+  }
+
+  async getAll(opts?: Record<string, unknown>): Promise<{ notifications: NotifSchema[] }> {
+    const state = opts?.['state'];
+    return {
+      notifications: [
+        ...(state === 'TRIGGERED' ? [] : pending.values()),
+        ...(state === 'SCHEDULED' ? [] : delivered),
+      ],
+    };
+  }
+
+  async getByIds(opts: Record<string, unknown>): Promise<{ notifications: NotifSchema[] }> {
+    const ids = new Set((opts['ids'] as number[] | undefined) ?? []);
+    const { notifications } = await this.getAll();
+    return { notifications: notifications.filter((n) => ids.has(n.id)) };
   }
 
   async removeAllDeliveredNotifications(): Promise<void> {
@@ -246,10 +277,15 @@ registerPlugin(
   new LocalNotifications() as unknown as AnyRecord,
   [
     'schedule',
+    'update',
     'cancel',
+    'cancelAll',
     'getPending',
+    'getByIds',
+    'getAll',
     'getDeliveredNotifications',
     'removeDeliveredNotifications',
+    'removeDeliveredNotificationsById',
     'removeAllDeliveredNotifications',
     'registerActionTypes',
     'checkPermissions',

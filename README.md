@@ -266,7 +266,7 @@ App.addListener('appStateChange', ({ isActive }) => {
 });
 ```
 
-Covers `getInfo`, `getState`, `exitApp`, `minimizeApp`, `getLaunchUrl`, `getAppLanguage`, `toggleBackButtonHandler`, and events `appStateChange`, `appUrlOpen`, `resume`, `pause`, `appRestoredResult`, `backButton`. See [docs/app.md](docs/app.md).
+Covers `getInfo`, `getState`, `exitApp`, `minimizeApp`, `getLaunchUrl`, `getAppLanguage`, `toggleBackButtonHandler`, `toggleEdgeGestureHandler`, and events `appStateChange`, `appUrlOpen`, `resume`, `pause`, `appRestoredResult`, `backButton`. See [docs/app.md](docs/app.md).
 
 ### Browser, InAppBrowser & App Launcher
 

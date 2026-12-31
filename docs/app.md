@@ -96,6 +96,10 @@ const { value } = await App.getAppLanguage();
 
 No-op on Electron. This is an Android-only Capacitor method; it is accepted for API compatibility.
 
+### `toggleEdgeGestureHandler(options)`
+
+No-op on Electron. Added in `@capacitor/app` 9 for iOS and Android edge swipes; `edgeGesture` never fires on desktop.
+
 ---
 
 ## Events
@@ -165,7 +169,7 @@ No-op on Electron — Android activity result restoration has no desktop equival
 | `getInfo()`, `getState()`, `exitApp()`, `minimizeApp()`, `getAppLanguage()` | Yes | Yes | Yes |
 | `getLaunchUrl()` | Yes | Yes | Partial |
 | `appUrlOpen` | Yes | Yes | Partial |
-| `toggleBackButtonHandler()`, `backButton`, `appRestoredResult` | No-op | No-op | No-op |
+| `toggleBackButtonHandler()`, `backButton`, `toggleEdgeGestureHandler()`, `edgeGesture`, `appRestoredResult` | No-op | No-op | No-op |
 
 Linux support is partial because Electron cannot make every desktop environment pass protocol URLs to the app. If the installed `.desktop` entry includes the URL argument (for example `Exec=... %u`), cold-start URLs are read from `process.argv` and can be returned by `getLaunchUrl()`. Running-instance Linux links can arrive through Electron's `second-instance` event when the desktop entry launches the app with the URL argument. See [deep-linking.md](deep-linking.md) and [platform-support.md](platform-support.md).
 
