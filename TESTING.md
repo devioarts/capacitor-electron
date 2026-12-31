@@ -2,21 +2,78 @@
 
 > Version: **1.0.0 (unreleased)** | Updated: 2026-12-31
 
+## How to test
+
+Run everything from the repository root. `@devioarts/electron` is linked from `../../github/electron`; build it there first (`npm run build`), because the tests use its `dist/`.
+
+| What | Command | Notes |
+|---|---|---|
+| Lint, types | `npm run lint`, `npm run typecheck` | |
+| Unit | `npm run test:unit` | |
+| Integration | `npm run test:integration` | Builds first, then runs the real CLI in temporary projects |
+| E2E | `npm run test:e2e -- --trace off` | Prepares the playground, uses port 5183, opens windows. If the preparation fails, the result is not valid. |
+| By hand | `npx cap-electron run` in `playground/` | Follow the tables below |
+
+### Packaged app
+
+1. Start `npx tsx tests/local-registry.ts`. It serves both unpublished packages and prints `npm_config_userconfig`; set that variable for the `npm` and `cap-electron` commands below.
+2. Create a Capacitor project outside the repository with `index.html` and a `build` script in the root. Install `@devioarts/capacitor-electron`, `electron-builder` and the plugins to test, then run `npx cap-electron add`.
+3. Run `npx cap-electron build`. For an unsigned macOS build set `CSC_IDENTITY_AUTO_DISCOVERY=false` and `mac.identity: null`.
+4. Start the app twice: the first run writes data, the second one must read it. Use text with diacritics. On macOS, `--use-mock-keychain` avoids the Keychain prompt.
+
+Test both `loadMode: 'protocol'` and `'file'`, and Capacitor 8 and 9.
+
+### Conversion from 0.3
+
+1. Create and package a project with `@devioarts/capacitor-electron@0.3.0`, start it and store data: SQLite, Preferences, secure storage, files, localStorage, IndexedDB. SQLite must also be installed in `electron/`.
+2. Install 1.0, run `npx cap-electron upgrade`, do the steps it prints and package again.
+3. Start the new app with the same user data. All values must still be there.
+
+### Windows and Linux
+
+Use a clean system or a virtual machine with a snapshot. Install the packaged app, run the checks above, restart the app, update it and uninstall it. Test buttons, replies and clicks on notifications by hand; each must be reported once.
+
+## How to record results
+
+- Add automated and packaged-app results to the 1.0 status below, with the date, both commits, the system and architecture.
+- Record single features in the tables further down, using the legend. Write what differs into the cell or Notes.
+- Use ✅ only for what you ran on that system. Keep everything else in "Not tested yet".
+- After a fix, leave ⚠️ until it is tested again on the system where the problem appeared.
+- Put user-visible changes into `CHANGELOG.md` and the matching file in `docs/`.
+
 ## 1.0 status
 
-The tables below were mostly filled in for earlier versions. This is what was checked for 1.0 with `@devioarts/electron` 3f78388.
+2026-12-31, commit 3af1b5e with `@devioarts/electron` 3f78388, unless noted.
 
 | Check | macOS (Apple Silicon) | Windows 11 ARM (VM) | Ubuntu 26.04 ARM (VM) |
 |---|---|---|---|
-| Unit, integration and E2E tests | ✅ 273 / 20 / 23 | — | — |
-| Packaged app with SQLite, Preferences, secure storage and files | ✅ Capacitor 8 and 9 ¹ | ✅ | ✅ |
-| Conversion from 0.3 with data | ✅ ¹ | ✅ through the installer | 🧪 |
-| Installer: clean install, reinstall, update, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | 🧪 |
-| Notification buttons and text reply | ✅ | ⚠️ Each press was reported twice; fixed, not checked again on Windows | ✅ buttons (no text reply on Linux) |
+| Unit, integration and E2E tests | ✅ 273 / 20 / 23 | 🧪 | 🧪 |
+| Packaged app installs and starts | ✅ Capacitor 8 and 9, unpacked app ¹ | ✅ | ✅ |
+| SQLite, Preferences, secure storage and files after a restart | ✅ ¹ | ✅ | ✅ |
+| Conversion from 0.3 with data | ✅ ¹ | ✅ | ✅ |
+| `cap-electron kill` | ✅ integration test | ✅ | ✅ |
+| `Filesystem` limits, `schedule.on` rejected | ✅ unit tests | ✅ | ✅ |
+| Notifications with buttons | ✅ earlier commit | ⚠️ each press reported twice; fixed in 11bf145, not tested again | ✅ |
+| Text reply in a notification | ✅ earlier commit | ⚠️ same as buttons | — |
+| Tray, badge count and progress on the icon | 🧪 not repeated for 1.0 | ✅ | ✅ |
+| Installer: clean install, update, reinstall, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | — |
+| `cap-electron run` from a path with a space | 🧪 | ✅ | 🧪 |
+| Window position after a restart | 🧪 | 🧪 | ⚠️ only the size is restored, probably a Wayland limit |
 
 ¹ Checked at a40b875, before the last changes to `Filesystem` paths, InAppBrowser links and `schedule.on`.
 
-Not tested yet: signed builds, automatic updates, a physical x64 computer.
+Not tested yet:
+
+- click on the body of a notification on Windows and Linux
+- `dae run` on Windows
+- second start while the window is hidden in the tray
+- splash screen
+- final x64 build, physical x64 computer
+- opening another app from a link in InAppBrowser
+- signed builds, automatic updates
+- a real Angular project
+
+---
 
 ## Legend
 

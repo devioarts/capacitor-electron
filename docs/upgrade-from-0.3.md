@@ -33,6 +33,10 @@ Icons from `electron/assets/` are kept. If one is missing, the command adds a ne
 
 `cap-electron build` now writes to `release/` in the project root.
 
+The build fails while the page in your web build doesn't load `electron-init.js`, because plugins would silently use their web versions. `cap-electron sync` adds the script to `index.html`, `src/index.html` or `public/index.html`. If your project starts from another page, add `<script src="electron-init.js"></script>` right after `<body>` and make sure the build copies `public/electron-init.js`.
+
+**Windows apps built on macOS without an icon:** the 0.3 installer contains a broken uninstaller, so 1.0 can't update such an app. Users have to remove the old version by hand first, then install the new one. Don't delete the app's data folder.
+
 ## Stricter defaults
 
 1.0 allows less until you turn it on in `electron.config.ts`. The command prints the lines that apply to your project.
