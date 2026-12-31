@@ -103,6 +103,7 @@ function findPlugins(): PluginEntry[] {
 // window.Electron.* typings now live in @devioarts/electron itself (declaration
 // merging in its own `.` export) — this package no longer duplicates them.
 const GLOBALS_REFERENCE = '/// <reference types="@devioarts/electron" />';
+const LEGACY_GLOBALS_REFERENCE = '/// <reference types="@devioarts/capacitor-electron/globals" />';
 
 function injectGlobalsReference(projectRoot: string): void {
   // Candidate files where Vite/Capacitor/Nuxt/SvelteKit projects keep ambient references.
@@ -113,6 +114,19 @@ function injectGlobalsReference(projectRoot: string): void {
     path.join(projectRoot, 'vite-env.d.ts'),
     path.join(projectRoot, 'env.d.ts'),
   ];
+
+  const generated = path.join(projectRoot, 'src', 'capacitor-electron.d.ts');
+
+  // 0.3 projects reference an export that no longer exists, possibly from their own .d.ts file.
+  const declarations = [path.join(projectRoot, 'src'), projectRoot]
+    .filter((dir) => fs.existsSync(dir))
+    .flatMap((dir) => fs.readdirSync(dir).filter((name) => name.endsWith('.d.ts')).map((name) => path.join(dir, name)));
+  for (const file of declarations) {
+    const content = fs.readFileSync(file, 'utf-8');
+    if (!content.includes(LEGACY_GLOBALS_REFERENCE)) continue;
+    fs.writeFileSync(file, content.replace(LEGACY_GLOBALS_REFERENCE, GLOBALS_REFERENCE));
+    console.log(`\nUpdated globals reference in ${path.relative(projectRoot, file)}`);
+  }
 
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate)) continue;
@@ -127,10 +141,9 @@ function injectGlobalsReference(projectRoot: string): void {
   }
 
   // No existing ambient file found — create a minimal one in src/.
-  const target = path.join(projectRoot, 'src', 'capacitor-electron.d.ts');
-  if (!fs.existsSync(target)) {
+  if (!fs.existsSync(generated)) {
     fs.mkdirSync(path.join(projectRoot, 'src'), { recursive: true });
-    fs.writeFileSync(target, GLOBALS_REFERENCE + '\n');
+    fs.writeFileSync(generated, GLOBALS_REFERENCE + '\n');
     console.log(`\nCreated src/capacitor-electron.d.ts with globals reference`);
   }
 }

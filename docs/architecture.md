@@ -38,13 +38,14 @@ capacitor-electron/
 │   │   ├── open.ts       ← backwards-compatible open entry
 │   │   ├── kill.ts       ← cap-electron kill
 │   │   ├── upgrade.ts    ← cap-electron upgrade / restore
+│   │   ├── legacy-project.ts ← conversion of 0.3 projects, used by upgrade
 │   │   └── scripts.ts    ← cap-electron scripts
 │   ├── shared/
 │   │   └── types.ts      ← exported TypeScript interfaces (config-authoring + plugin-settings only)
 │   ├── adapter/
 │   │   ├── main/
 │   │   │   ├── index.ts              ← re-exports below + side-effect imports the 16 plugin shims
-│   │   │   ├── app-identity.ts       ← bootstrapAppIdentity(config) — userData path from config.appName, app version from electron/package.json
+│   │   │   ├── app-identity.ts       ← bootstrapAppIdentity(config) — userData path from config.userDataName or appName, 0.3 secure storage copy, app version from electron/package.json
 │   │   │   ├── runtime-config.ts     ← setCapacitorRuntimeConfig()/getCapacitorRuntimeConfig() — module-level singleton, populated once by electron/main.ts from its own electron.config.ts import
 │   │   │   ├── capacitor-protocol.ts ← Capacitor convertFileSrc() file-route mapping
 │   │   │   ├── capacitor-plugin-ipc.ts ← Capacitor-flavored registerPlugin()/emitPluginEvent()

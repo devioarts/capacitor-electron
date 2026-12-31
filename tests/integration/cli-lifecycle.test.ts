@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import { once } from 'events';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
-import { dirname, join, resolve } from 'path';
+import { delimiter, dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -288,6 +288,79 @@ describe('cap-electron CLI lifecycle', () => {
     runCli(root, ['copy'], { CAPACITOR_WEB_DIR: web });
 
     expect(existsSync(join(root, 'electron', 'app', 'assets', 'app.txt'))).toBe(true);
+  });
+
+  // The real @devioarts/electron templates, without an npm install.
+  function linkElectronPackage(root: string): void {
+    mkdirSync(join(root, 'electron', 'node_modules', '@devioarts'), { recursive: true });
+    symlinkSync(join(repoRoot, 'node_modules', '@devioarts', 'electron'), join(root, 'electron', 'node_modules', '@devioarts', 'electron'), 'junction');
+  }
+
+  it('upgrade --all adds missing nested files and never replaces configs or package fields', () => {
+    const root = tempProject();
+    linkElectronPackage(root);
+    const env = { CAPACITOR_CONFIG: JSON.stringify(capacitorConfig()) };
+    writeFileSync(join(root, 'electron.config.ts'), 'export default {}; // mine\n');
+    writeJson(join(root, 'electron', 'package.json'), {
+      name: 'mine', version: '5.0.0', author: 'Me', custom: { a: 1 }, scripts: { mine: 'x' },
+    });
+
+    runCli(root, ['upgrade', '--all'], env);
+
+    expect(existsSync(join(root, 'electron', 'user', 'menu', 'app.ts'))).toBe(true);
+    expect(readFileSync(join(root, 'electron.config.ts'), 'utf-8')).toContain('// mine');
+    const pkg = readJson(join(root, 'electron', 'package.json'));
+    expect(pkg).toMatchObject({ name: 'mine', version: '5.0.0', author: 'Me', custom: { a: 1 }, scripts: { mine: 'x' } });
+    expect(pkg['homepage']).toBeUndefined();
+
+    writeFileSync(join(root, 'electron', 'user', 'menu', 'app.ts'), '// my menu');
+    runCli(root, ['upgrade', '--all'], env);
+    expect(readFileSync(join(root, 'electron', 'user', 'menu', 'app.ts'), 'utf-8')).toBe('// my menu');
+    expect(readJson(join(root, 'electron', 'package.json'))).toEqual(pkg);
+  });
+
+  // The stub npm is a shell script.
+  it.skipIf(process.platform === 'win32')('upgrade converts a 0.3 project, also after a failed npm install', () => {
+    const root = tempProject();
+    linkElectronPackage(root);
+    mkdirSync(join(root, 'electron', 'src', 'system', 'static'), { recursive: true });
+    mkdirSync(join(root, 'electron', 'src', 'user'), { recursive: true });
+    writeFileSync(join(root, 'electron', 'src', 'user', 'shortcuts.ts'), '// my shortcuts');
+    writeFileSync(join(root, 'electron', 'main.ts'), '// 0.3 main');
+    writeFileSync(join(root, 'src', 'electron.d.ts'), '/// <reference types="@devioarts/capacitor-electron/globals" />\n');
+    const pkgBefore = readFileSync(join(root, 'electron', 'package.json'), 'utf-8');
+
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    const stubNpm = (code: number) => {
+      writeFileSync(join(bin, 'npm'), `#!/bin/sh\nexit ${code}\n`);
+      chmodSync(join(bin, 'npm'), 0o755);
+    };
+    const env = {
+      PATH: `${bin}${delimiter}${process.env['PATH']}`,
+      CAPACITOR_CONFIG: JSON.stringify({ ...capacitorConfig(), plugins: { Electron: { app: { serveMode: 'protocol' } } } }),
+    };
+
+    stubNpm(1);
+    expect(() => runCli(root, ['upgrade'], env)).toThrow(/npm install failed/);
+    expect(readFileSync(join(root, 'electron', 'main.ts'), 'utf-8')).toBe('// 0.3 main');
+
+    stubNpm(0);
+    const output = runCli(root, ['upgrade'], env);
+    const backup = join(root, 'electron-0.3-backup');
+    expect(output).toContain('user/shortcuts.ts');
+    expect(readFileSync(join(backup, 'package.json'), 'utf-8')).toBe(pkgBefore);
+    expect(readFileSync(join(backup, 'src', 'user', 'shortcuts.ts'), 'utf-8')).toBe('// my shortcuts');
+    expect(existsSync(join(root, 'electron', 'src'))).toBe(false);
+    expect(readFileSync(join(root, 'electron', 'main.ts'), 'utf-8')).toContain('bootstrapAppIdentity(config);');
+    expect(readFileSync(join(root, 'electron.config.ts'), 'utf-8')).toMatch(/userDataName: "old-electron-app"[^]*scheme: "capacitor-electron"/);
+    expect(readFileSync(join(root, 'src', 'electron.d.ts'), 'utf-8')).toBe('/// <reference types="@devioarts/electron" />\n');
+
+    const config = readFileSync(join(root, 'electron.config.ts'), 'utf-8');
+    const files = readdirSync(backup, { recursive: true });
+    runCli(root, ['upgrade'], env);
+    expect(readFileSync(join(root, 'electron.config.ts'), 'utf-8')).toBe(config);
+    expect(readdirSync(backup, { recursive: true })).toEqual(files);
   });
 
   it('kill treats the project path as literal text, not as shell code or a pattern', async () => {

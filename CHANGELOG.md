@@ -34,10 +34,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Updated the development toolchain to TypeScript 7 and Vitest 5, replaced ESLint with Oxlint, and refreshed all other dependencies.
 
 ### Added
+- `cap-electron upgrade` converts 0.3 projects: settings from `plugins.Electron` move to `electron.config.ts` and `electron-builder.config.ts`, old files move to `electron-0.3-backup/`, and installed apps keep their data. See [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md).
+- `userDataName` in `electron.config.ts` sets the name of the app's data folder independently of `appName`.
 - Capacitor 9 support; Capacitor 8 keeps working (`@capacitor/cli` peer range stays `>=8.0.0`). The playground and tests now use Capacitor 9.
 - `LocalNotifications.update()`, `cancelAll()`, `getAll()`, `getByIds()` and `removeDeliveredNotificationsById()` (`@capacitor/local-notifications` 8.3+), and a no-op `App.toggleEdgeGestureHandler()` (`@capacitor/app` 9).
 
 ### Fixed
+- `cap-electron upgrade --all` no longer overwrites `electron.config.ts`, `electron-builder.config.ts`, or the name, version, author and other own fields in `electron/package.json`.
+- `cap-electron upgrade` adds missing files in subfolders too, such as `electron/user/menu/`; without them the build failed.
+- Secure storage values saved by 0.3 stay readable: the app copies the old file to its new location at the first start.
 - `cap-electron add` and `upgrade --all` carry `appId`, `appName` and `webDir` from the Capacitor config into `electron.config.ts` and `electron-builder.config.ts` (previously `com.example.app`, `My App` and `dist`), and set `main` in the root `package.json`, without which packaging failed.
 - New projects use `loadMode: 'protocol'`, so web builds with absolute asset paths load in the packaged app.
 - `electron/capacitor.config.json` is packaged into the app root, so plugins can read their `configSections` there.

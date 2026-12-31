@@ -1,0 +1,270 @@
+// Converts a 0.3 project to the 1.0 layout: plugins.Electron from the Capacitor config
+// becomes electron.config.ts + electron-builder.config.ts, and the old generated files move
+// to a backup folder. Values that decide where the installed app finds its data (folder
+// name, load mode, protocol) are always written out, because the 1.0 defaults differ.
+import * as fs from 'fs';
+import * as path from 'path';
+import { toSafeUserDataName } from '../shared/user-data-name.js';
+import { normalizeWebDir } from './project-config.js';
+import type { AppMeta } from './metadata.js';
+
+type Json = Record<string, unknown>;
+
+export const BACKUP_DIR = 'electron-0.3-backup';
+
+// src last: while it is in place, an interrupted upgrade still counts as a 0.3 project.
+const LEGACY_FILES = ['main.ts', 'preload.ts', 'electron-builder.js', 'tsconfig.json', 'src'];
+
+// Scripts of the 0.3 template that package with the removed electron-builder.js.
+const LEGACY_SCRIPT = /^npm run build && electron-builder( --(dir|mac|win|linux|x64|arm64))*$/;
+
+export function isLegacyProject(electronDir: string): boolean {
+  return fs.existsSync(path.join(electronDir, 'src', 'system'));
+}
+
+export interface ConvertedProject {
+  electronConfig: Json;
+  builderConfig: Json;
+  /** What the developer has to check or finish by hand. */
+  notes: string[];
+}
+
+export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: AppMeta): ConvertedProject {
+  const electronDir = path.join(root, 'electron');
+  const electronPkg = readJson(path.join(electronDir, 'package.json'));
+  const legacy = record(record(capacitorConfig['plugins'])['Electron']);
+  const notes: string[] = [];
+  const webDir = normalizeWebDir(meta.webDir);
+  const rootAssets: string[] = [];
+
+  // 0.3: a leading slash meant the project root, anything else electron/assets/.
+  const asset = (value: unknown): unknown => {
+    if (typeof value !== 'string' || !value) return value;
+    if (!value.startsWith('/')) return `electron/assets/${value}`;
+    const file = value.replace(/^\/+/, '');
+    rootAssets.push(file);
+    return file;
+  };
+
+  // ── electron.config.ts ──
+  const { serveMode, protocol, security: appSecurity, externalCommands, autoUpdater, ...app } = record(legacy['app']);
+  const { icon, webPreferences, ...browserWindow } = record(legacy['browserWindow']);
+  const { sandbox, ...otherWebPreferences } = record(webPreferences);
+  const ui = record(legacy['ui']);
+  const splash = record(ui['splashScreen']);
+  const tray = record(ui['trayMenu']);
+  if (Object.keys(otherWebPreferences).length > 0) {
+    notes.push(`browserWindow.webPreferences supports only "sandbox" in 1.0; not converted: ${Object.keys(otherWebPreferences).join(', ')}.`);
+  }
+
+  const electronConfig = compact({
+    appId: meta.appId,
+    appName: meta.appName,
+    userDataName: legacyUserDataName(electronPkg, meta.appName),
+    dev: legacy['dev'],
+    app: compact({
+      loadMode: serveMode ?? 'file',
+      protocol: serveMode === 'protocol' || protocol
+        ? { scheme: 'capacitor-electron', ...record(protocol) }
+        : undefined,
+      distDir: webDir,
+      ...app,
+    }),
+    processes: externalCommands ? { externalCommands } : undefined,
+    autoUpdater,
+    browserWindow: compact({
+      ...browserWindow,
+      icon: asset(icon),
+      backgroundColor: capacitorConfig['backgroundColor'],
+      webPreferences: sandbox === undefined ? undefined : { sandbox },
+    }),
+    security: compact({ ...record(legacy['security']), ...record(appSecurity) }),
+    ui: compact({
+      ...ui,
+      splashScreen: ui['splashScreen'] && compact({ ...splash, image: asset(splash['image']) }),
+      trayMenu: ui['trayMenu'] && compact({ ...tray, icon: asset(tray['icon']) }),
+    }),
+    capacitorPlugins: legacy['capacitorPlugins'],
+  });
+
+  // ── electron-builder.config.ts ── the 0.3 defaults with the project's overrides on top.
+  const { files, extraResources, ...overrides } = record(rebase(legacy['builder'], electronDir));
+  if (files) {
+    notes.push('builder.files was not converted, because paths are now relative to the project root. Add your entries to "files" in electron-builder.config.ts.');
+  }
+  for (const [key, value] of [['appId', meta.appId], ['productName', meta.appName]] as const) {
+    if (overrides[key] !== undefined && overrides[key] !== value) {
+      notes.push(`builder.${key} is ${JSON.stringify(overrides[key])}, but 1.0 packages with the value from electron.config.ts ("${value}"). A different value makes installed apps miss updates.`);
+    }
+  }
+
+  // The web build is packaged through "files" now; only executables stay outside the archive.
+  const resources = (Array.isArray(extraResources) ? extraResources : extraResources ? [extraResources] : [])
+    .filter((entry) => record(entry)['to'] !== 'app');
+  const commands = Object.values(record(externalCommands)).map(record);
+  if (commands.some((command) => (command['resolve'] ?? 'app') === 'app')) {
+    resources.push({ from: `${webDir}/bin`, to: 'app/bin' });
+  }
+
+  const hasAssets = fs.existsSync(path.join(electronDir, 'assets'));
+  const findIcon = (...names: string[]): string | undefined => names
+    .map((name) => `electron/assets/${name}`)
+    .find((file) => fs.existsSync(path.join(root, file)));
+  const executableName = toSafeUserDataName(meta.appName, meta.appId) ?? 'app';
+  const { name: author, email } = parseAuthor(electronPkg['author']);
+
+  const builderConfig = merge(compact({
+    directories: compact({ output: 'release', buildResources: hasAssets ? 'electron/assets' : undefined }),
+    files: [
+      `${webDir}/**/*`,
+      'dist-electron/**/*',
+      ...(hasAssets ? ['electron/assets/**/*'] : []),
+      ...new Set(rootAssets),
+      { from: 'electron', to: '.', filter: ['capacitor.config.json'] },
+    ],
+    extraResources: resources.length > 0 ? resources : undefined,
+    mac: compact({
+      category: 'public.app-category.utilities',
+      icon: findIcon('icon.icns', 'icon.png'),
+      target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+    }),
+    win: compact({
+      icon: findIcon('icon.ico', 'icon.png'),
+      executableName,
+      artifactName: `${executableName}-Setup-\${version}-\${arch}.\${ext}`,
+      target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
+      signExecutable: false,
+    }),
+    linux: compact({
+      icon: findIcon('icon.png'),
+      target: [{ target: 'AppImage', arch: ['x64', 'arm64'] }],
+      category: 'Utility',
+      maintainer: `${author ?? meta.appName} <${email ?? 'maintainer@example.com'}>`,
+      vendor: author ?? meta.appName,
+      syncDesktopName: true,
+    }),
+    nsis: {
+      oneClick: false,
+      allowToChangeInstallationDirectory: true,
+      createStartMenuShortcut: true,
+      shortcutName: meta.appName,
+    },
+  }), overrides);
+
+  const rootVersion = string(readJson(path.join(root, 'package.json'))['version']);
+  const version = string(electronPkg['version']);
+  if (version && version !== rootVersion) {
+    notes.push(`The app version was ${version} (electron/package.json), but 1.0 packages the version from the root package.json (${rootVersion ?? 'not set'}). Set a higher version than the last release there, otherwise installed apps won't update.`);
+  }
+
+  return { electronConfig, builderConfig, notes };
+}
+
+export function renderElectronConfig(config: Json): string {
+  // The second import adds the Capacitor-only keys (userDataName, ...) to ElectronConfig.
+  return `import type {} from '@devioarts/capacitor-electron';\n${renderConfig('ElectronConfig', '@devioarts/electron', config)}`;
+}
+
+export function renderConfig(typeName: string, typePackage: string, config: Json): string {
+  const literal = JSON.stringify(config, null, 2).replace(/^(\s*)"([A-Za-z_$][\w$]*)":/gm, '$1$2:');
+  return `import type { ${typeName} } from '${typePackage}';\n\n// Converted from plugins.Electron in the Capacitor config.\nconst config: ${typeName} = ${literal};\n\nexport default config;\n`;
+}
+
+/** Throws before anything is changed when a file would replace one that is already backed up. */
+export function assertBackupIsFree(root: string): void {
+  for (const name of LEGACY_FILES) {
+    if (fs.existsSync(path.join(root, 'electron', name)) && fs.existsSync(path.join(root, BACKUP_DIR, name))) {
+      throw new Error(`${BACKUP_DIR}/${name} already exists. Move ${BACKUP_DIR} elsewhere and run the command again.`);
+    }
+  }
+}
+
+/** Keeps the original package.json; a repeated run must not replace it with a converted one. */
+export function backupPackageJson(root: string): void {
+  const backup = path.join(root, BACKUP_DIR);
+  fs.mkdirSync(backup, { recursive: true });
+  const dest = path.join(backup, 'package.json');
+  if (!fs.existsSync(dest)) fs.copyFileSync(path.join(root, 'electron', 'package.json'), dest);
+}
+
+export function moveLegacyFiles(root: string): void {
+  for (const name of LEGACY_FILES) {
+    const from = path.join(root, 'electron', name);
+    if (fs.existsSync(from)) fs.renameSync(from, path.join(root, BACKUP_DIR, name));
+  }
+}
+
+export function dropLegacyScripts(pkgPath: string): void {
+  const pkg = readJson(pkgPath);
+  pkg['scripts'] = Object.fromEntries(Object.entries(record(pkg['scripts']))
+    .filter(([, command]) => !LEGACY_SCRIPT.test(String(command))));
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+}
+
+/** Files the developer may have edited or added, relative to the backed up src/. */
+export function listUserFiles(root: string): string[] {
+  const src = path.join(root, BACKUP_DIR, 'src');
+  if (!fs.existsSync(src)) return [];
+  return (fs.readdirSync(src, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(src, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
+    .filter((file) => file !== 'index.ts' && !file.startsWith('system/') && !path.basename(file).startsWith('.'))
+    .sort();
+}
+
+/** The userData folder name 0.3 derived from electron/package.json and appName. */
+export function legacyUserDataName(electronPkg: Json, appName: string): string | undefined {
+  const packageName = toSafeUserDataName(string(electronPkg['desktopName']), string(electronPkg['name']));
+  if (packageName && packageName !== 'app') return packageName;
+  return toSafeUserDataName(appName, string(electronPkg['productName'])) ?? packageName ?? undefined;
+}
+
+// electron-builder ran in electron/ and now runs in the project root.
+function rebase(value: unknown, electronDir: string, key = '', always = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => rebase(item, electronDir, key, always));
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([name, item]) =>
+      [name, rebase(item, electronDir, name, key === 'directories' || name === 'from')]));
+  }
+  if (typeof value !== 'string' || !value || key === 'to' || path.isAbsolute(value)) return value;
+  const isFile = /[/.]/.test(value) && fs.existsSync(path.join(electronDir, value));
+  return always || isFile ? path.posix.join('electron', value.replace(/\\/g, '/')) : value;
+}
+
+function merge(base: Json, override: Json): Json {
+  const out: Json = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    out[key] = isRecord(out[key]) && isRecord(value) ? merge(out[key], value) : value;
+  }
+  return out;
+}
+
+function parseAuthor(author: unknown): { name?: string; email?: string } {
+  if (typeof author === 'string') {
+    const match = author.match(/^\s*(.*?)\s*<([^<>@\s]+@[^<>@\s]+)>\s*$/);
+    return { name: (match?.[1] || author).trim() || undefined, email: match?.[2] };
+  }
+  return { name: string(record(author)['name']), email: string(record(author)['email']) };
+}
+
+/** Drops undefined values and objects left without any setting. */
+function compact(value: Json): Json {
+  return Object.fromEntries(Object.entries(value)
+    .filter(([, item]) => item !== undefined && !(isRecord(item) && Object.keys(item).length === 0)));
+}
+
+function readJson(file: string): Json {
+  return fs.existsSync(file) ? record(JSON.parse(fs.readFileSync(file, 'utf-8'))) : {};
+}
+
+function record(value: unknown): Json {
+  return isRecord(value) ? value : {};
+}
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function string(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}

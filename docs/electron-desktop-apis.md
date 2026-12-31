@@ -32,7 +32,7 @@ await window.Electron.secureStorage.set('token', 'secret');
 const token = await window.Electron.secureStorage.get('token');
 ```
 
-Values are encrypted with Electron `safeStorage` and stored in `userData/secure-storage.json`. By default the JSON object keys are stored as the original key names. Set `security.secureStorageKeys: 'hashed'` before writing data to store deterministic SHA-256 key hashes instead.
+Values are encrypted with Electron `safeStorage` and stored in `userData/secure-storage.json`. Values saved by 0.3 are copied there at the first start. By default the JSON object keys are stored as the original key names. Set `security.secureStorageKeys: 'hashed'` before writing data to store deterministic SHA-256 key hashes instead.
 
 ```typescript
 // electron.config.ts

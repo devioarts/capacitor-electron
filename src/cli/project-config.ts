@@ -18,7 +18,7 @@ function replaceAll(source: string, replacements: Array<[string, string]>, file:
 }
 
 /** Web dir relative to the project root, with forward slashes, as both templates expect it. */
-function normalizeWebDir(webDir: string): string {
+export function normalizeWebDir(webDir: string): string {
   return path.posix.normalize(webDir.replace(/\\/g, '/')).replace(/\/$/, '');
 }
 
@@ -42,12 +42,11 @@ export function adaptBuilderConfig(source: string, meta: AppMeta): string {
   ], 'electron-builder.config.ts');
 }
 
-/** Writes both adapted configs into the project root; returns the names written. */
+/** Writes the adapted configs that don't exist yet into the project root; returns the names written. */
 export function writeProjectConfigs(
   pkgTemplates: string,
   root: string,
   meta: AppMeta,
-  overwrite: boolean,
 ): string[] {
   const written: string[] = [];
   for (const [name, adapt] of [
@@ -55,7 +54,7 @@ export function writeProjectConfigs(
     ['electron-builder.config.ts', adaptBuilderConfig],
   ] as const) {
     const dest = path.join(root, name);
-    if (!overwrite && fs.existsSync(dest)) continue;
+    if (fs.existsSync(dest)) continue;
     fs.writeFileSync(dest, adapt(fs.readFileSync(path.join(pkgTemplates, name), 'utf-8'), meta));
     written.push(name);
   }

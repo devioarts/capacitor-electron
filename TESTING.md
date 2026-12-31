@@ -39,7 +39,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `build linux` | Run on Linux → Expected: AppImage (or configured target) created | — | — | 🧪 |                                                              |
 | `kill` | With a running Electron instance → `npx cap-electron kill` → Expected: Node/Electron processes bound to project root terminated; exit code 0 | ✅ | 🧪 | 🧪 | Dev cleanup helper; matches process command lines containing the project root, so review printed PIDs when other tools are using the same path |
 | `upgrade` | On existing project → Expected: `electron/main.ts` and `electron/preload.ts` updated; `electron/user/` files left intact; generated files cleaned and regenerated | ✅ | ✅ | 🧪 |                                                              |
-| `upgrade --all` | → Expected: also overwrites `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json`; merges template deps/scripts into `package.json` | ✅ | ✅ | 🧪 |                                                              |
+| `upgrade --all` | → Expected: also refreshes `tsconfig.electron.json` and merges template deps/scripts into `electron/package.json`; existing `electron.config.ts` and `electron-builder.config.ts` stay unchanged | ✅ | ✅ | 🧪 |                                                              |
 | `restore` | After failed upgrade → Expected: system files restored from template; user files unaffected | ✅ | ✅ | 🧪 | need run sync after                                          |
 
 ---

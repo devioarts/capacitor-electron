@@ -129,7 +129,7 @@ function sourceFromInstalledElectronPackage(): void {
   console.log('[cap-electron] Created electron/main.ts, electron/preload.ts (sourced + injected)');
   copyIfAbsent(path.join(pkgTemplates, 'electron', 'user'), path.join(electronDir, 'user'));
   copyIfAbsent(path.join(pkgTemplates, 'electron', 'plugins'), path.join(electronDir, 'plugins'));
-  for (const name of writeProjectConfigs(pkgTemplates, capacitorRoot, metadata.appMeta, false)) {
+  for (const name of writeProjectConfigs(pkgTemplates, capacitorRoot, metadata.appMeta)) {
     console.log(`[cap-electron] Created ${name}`);
   }
   if (metadata.appMeta.appId === 'com.example.app') {

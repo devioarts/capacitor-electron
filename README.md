@@ -4,7 +4,7 @@ Capacitor platform plugin that adds Electron support to any Capacitor app. Provi
 
 > **Early-stage project.** The API and behavior may change between releases. Use with caution in production environments. Bug reports, feature requests, and any other feedback are very welcome — please [open an issue](https://github.com/devioarts/capacitor-electron/issues).
 
-> **1.0.0 is a breaking rearchitecture.** This package is now a thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron), which owns every generic Electron desktop capability (tray, menu, shortcuts, CSP, deep-links, protocol serving, updater, secure-storage, and more). `window.Electron.*` is built by `@devioarts/electron` and its shape is not guaranteed to match pre-1.0 releases — see [CHANGELOG.md](CHANGELOG.md) and [docs/architecture.md](docs/architecture.md) before upgrading.
+> **1.0.0 is a breaking rearchitecture.** This package is now a thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron), which owns every generic Electron desktop capability (tray, menu, shortcuts, CSP, deep-links, protocol serving, updater, secure-storage, and more). `window.Electron.*` is built by `@devioarts/electron` and its shape is not guaranteed to match pre-1.0 releases — see [CHANGELOG.md](CHANGELOG.md) and [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md) before upgrading.
 
 ## Requirements
 
@@ -48,6 +48,8 @@ npm update @devioarts/capacitor-electron
 ```
 
 After updating, run `npx cap-electron upgrade` (or `npx cap-electron restore`) to apply any changes to system files, then `npx cap-electron sync` to regenerate plugin bridges.
+
+Upgrading a 0.3 project? See [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md).
 
 ## Quick start
 
@@ -93,9 +95,9 @@ Starts your Vite dev server (if not already running), builds the Electron app, a
 | `npx cap-electron open` | Alias for `run` |
 | `npx cap-electron build [mac\|win\|linux]` | Delegates to `dae build` (`@devioarts/electron`'s own CLI) — bundles `electron/main.ts`+`preload.ts` and packages with `electron-builder` using the project-root `electron-builder.config.ts`. Defaults to the current OS when no platform is passed |
 | `npx cap-electron kill` | Kill Electron/Node processes tied to this project |
-| `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; user files are not overwritten |
+| `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; user files are not overwritten. Converts 0.3 projects, see [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md) |
 | `npx cap-electron restore` | Alias for `upgrade` |
-| `npx cap-electron upgrade --all` | Also refresh `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json` (all re-sourced from `@devioarts/electron`; **your changes in them are overwritten**), and merge template `package.json` dependencies/scripts |
+| `npx cap-electron upgrade --all` | Also refresh `tsconfig.electron.json` and merge the template's dependencies and scripts into `electron/package.json`. Creates `electron.config.ts` and `electron-builder.config.ts` if they are missing, never overwrites them |
 
 `cap-electron kill` is a development cleanup helper. On Unix-like systems it
 uses `pgrep -f <project-root>` and sends `SIGTERM` to matching processes. On

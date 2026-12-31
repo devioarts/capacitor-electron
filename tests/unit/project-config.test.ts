@@ -17,7 +17,7 @@ const read = (name: string) => readFileSync(join(root, name), 'utf-8');
 
 describe('writeProjectConfigs', () => {
   it('carries the Capacitor identity and web dir into both configs', () => {
-    expect(writeProjectConfigs(templates, root, meta, false)).toEqual(['electron.config.ts', 'electron-builder.config.ts']);
+    expect(writeProjectConfigs(templates, root, meta)).toEqual(['electron.config.ts', 'electron-builder.config.ts']);
 
     const config = read('electron.config.ts');
     expect(config).toContain(`appId: "cz.example.shop"`);
@@ -34,12 +34,11 @@ describe('writeProjectConfigs', () => {
     expect(builder).toContain(`'assets/**/*',`);
   });
 
-  it('keeps existing configs unless told to overwrite', () => {
+  it('never overwrites existing configs', () => {
     writeFileSync(join(root, 'electron.config.ts'), 'mine');
-    expect(writeProjectConfigs(templates, root, meta, false)).toEqual(['electron-builder.config.ts']);
+    expect(writeProjectConfigs(templates, root, meta)).toEqual(['electron-builder.config.ts']);
     expect(read('electron.config.ts')).toBe('mine');
-    writeProjectConfigs(templates, root, meta, true);
-    expect(read('electron.config.ts')).toContain('cz.example.shop');
+    expect(writeProjectConfigs(templates, root, meta)).toEqual([]);
   });
 });
 

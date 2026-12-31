@@ -1,0 +1,62 @@
+# Upgrading from 0.3
+
+`cap-electron upgrade` converts a 0.3 project to the 1.0 layout. It moves the settings and keeps the data of installed apps readable. Your own code in `electron/src/user/` has to be moved by hand.
+
+Commit your project first, so you can review what changed.
+
+```bash
+npm install --save-dev @devioarts/capacitor-electron@latest
+npx cap-electron upgrade
+```
+
+If the command stops, for example because `npm install` failed, fix the problem and run it again. It continues where it stopped.
+
+## What the command does
+
+- Converts `plugins.Electron` from the Capacitor config into `electron.config.ts`, and `plugins.Electron.builder` together with the 0.3 packaging defaults into `electron-builder.config.ts`. Existing files with these names are kept.
+- Updates `type`, `main`, scripts and dependencies in `electron/package.json` and runs `npm install` there. Other fields stay as they are.
+- Moves `main.ts`, `preload.ts`, `src/`, `electron-builder.js` and `tsconfig.json` from `electron/` to `electron-0.3-backup/`. Delete that folder when you no longer need it.
+- Replaces the removed `@devioarts/capacitor-electron/globals` type reference.
+- Prints what is left to do in your project.
+
+## Finish by hand
+
+1. Remove `plugins.Electron` and the import from `./electron/src` from the Capacitor config. They are no longer used.
+2. Install `electron-builder` in the project root: `npm install --save-dev electron-builder`. If the root `package.json` lists `electron`, update it to the version the command prints.
+3. Check the version in the root `package.json`. 0.3 packaged the version from `electron/package.json`, 1.0 packages the root one. If it is not higher than your last release, installed apps won't update.
+4. Import `window.Electron` types from `@devioarts/electron` instead of `@devioarts/capacitor-electron`.
+5. If the Capacitor config reads `process.env`, remove secrets from the two new files. They contain the values from the moment of the upgrade.
+6. Move your own code, see below.
+
+`cap-electron build` now writes to `release/` in the project root.
+
+## Moving your own code
+
+The files in `electron-0.3-backup/src/user/` have a counterpart in `electron/`. Skip the ones you never changed.
+
+| 0.3 | 1.0 | What changes |
+|---|---|---|
+| `src/user/main-user.ts` | `user/main-user.ts` | `onReady(getWin)` is now `onReady({ mainWindow })` |
+| `src/user/shortcuts.ts` | `user/shortcuts.ts` | Import `GlobalShortcutDef` from `@devioarts/electron/main` |
+| `src/user/menu/*.ts` | `user/menu/*.ts` | Import the menu types from `@devioarts/electron/main` |
+| `src/user/plugins-main-user.ts` | `capacitor-plugins/user/main.ts` | Import `registerPlugin` from `@devioarts/capacitor-electron/main` |
+| `src/user/plugins-preload-user.ts` | `capacitor-plugins/user/preload.ts` | Nothing |
+
+Changes made directly in `electron/main.ts` or `electron/preload.ts` belong in `user/main-user.ts` or in a plugin. `upgrade` overwrites both files.
+
+## Data of installed apps
+
+These values keep the data of installed apps readable. Don't change them in an upgraded app:
+
+| Setting in `electron.config.ts` | Why |
+|---|---|
+| `userDataName` | Folder with all app data: SQLite, Preferences, files, localStorage. 0.3 named it after `electron/package.json`, 1.0 uses `appName` by default. |
+| `app.loadMode`, `app.protocol.scheme` | localStorage and IndexedDB belong to the page address, which depends on these. |
+| `appId` | Part of the Preferences path and of hashed secure storage keys. |
+| `appName` | macOS stores the secure storage encryption key under this name. |
+
+Secure storage moved from `CapacitorStorage/secure-storage.json` to `secure-storage.json` in the same folder. The app copies the old file at the first start and leaves the original in place.
+
+If you created a new `electron/` folder instead of running `upgrade`, set `userDataName` to the old folder name yourself.
+
+On macOS, the Keychain ties the encryption key to the app's signature. Release the new version with the same signing identity as the old one. Unsigned builds have a different signature every time, so macOS asks for the login password when a new build reads old secure storage values.
