@@ -173,6 +173,20 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
   return { electronConfig, builderConfig, notes };
 }
 
+/** Finds a file call whose arguments never mention `directory`. */
+function callsWithoutDirectory(source: string): boolean {
+  const call = /\bFilesystem\s*\.\s*(?:readFile|writeFile|appendFile|deleteFile|mkdir|rmdir|readdir|getUri|stat|rename|copy|downloadFile)\s*\(/g;
+  while (call.exec(source)) {
+    let end = call.lastIndex;
+    for (let depth = 1; depth > 0 && end < source.length; end++) {
+      if (source[end] === '(') depth++;
+      else if (source[end] === ')') depth--;
+    }
+    if (!/directory/i.test(source.slice(call.lastIndex, end))) return true;
+  }
+  return false;
+}
+
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|html)$/;
 
 /** 1.0 allows less by default. Mentions only what the project's own web code uses. */
@@ -208,6 +222,15 @@ function stricterDefaultNotes(root: string, webDir: string, externalCommands: bo
   }
   if (externalCommands) notes.push('Programs started through externalCommands now end when the app quits.');
   if (/\bappPath\b/.test(source)) notes.push('Links to other sites in windows opened with appPath now open in the browser.');
+  if (uses('@capacitor/filesystem') && callsWithoutDirectory(source)) {
+    notes.push('Filesystem calls without directory now reach only the mapped directories (Documents, Downloads, app data, temp). If your app uses other full paths, for example from a file dialog, set capacitorPlugins.filesystem.allowAnyPath: true in electron.config.ts.');
+  }
+  if (uses('@capacitor/inappbrowser') || uses('@capacitor/browser')) {
+    notes.push('Pages opened in InAppBrowser or Browser can hand over only web, mailto: and tel: links. List other schemes, such as your own app links, in app.externalWindowAllowedSchemes in electron.config.ts.');
+  }
+  if (uses('@capacitor/local-notifications') && /\bschedule\s*:\s*\{[^}]*\bon\s*:/.test(source)) {
+    notes.push('LocalNotifications.schedule() now rejects schedule.on. Use schedule.at or schedule.every.');
+  }
   if (uses('@capacitor/filesystem') && /\.\s*rmdir\s*\(/.test(source)) {
     notes.push('Filesystem.rmdir() no longer deletes a whole directory such as Directory.Data, only what is inside it.');
   }

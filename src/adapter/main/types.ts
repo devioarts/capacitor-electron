@@ -27,6 +27,13 @@ declare module '@devioarts/electron' {
     capacitorPlugins?: {
       /** Native @capacitor/preferences implementation. Set false to use its web/localStorage fallback. Default: true. */
       preferences?: boolean;
+      filesystem?: {
+        /**
+         * Lets @capacitor/filesystem calls without `directory` reach any file the user can, not only
+         * those in the mapped directories. Needed for files picked in a system dialog. Default: false.
+         */
+        allowAnyPath?: boolean;
+      };
     };
   }
 }

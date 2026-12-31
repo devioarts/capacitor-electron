@@ -182,7 +182,7 @@ await LocalNotifications.addListener('localNotificationActionPerformed', ({ noti
 
 | Method | Electron | Notes |
 |---|---|---|
-| `schedule()` | ✓ | Supports immediate, `at`, `every` + `count` + `repeats` |
+| `schedule()` | ✓ | Supports immediate, `at`, `every` + `count` + `repeats`. Rejects `on`, without scheduling anything |
 | `cancel()` | ✓ | Cancels pending timers by id |
 | `cancelAll()` | ✓ | Cancels all pending timers |
 | `update()` | ✓ | Reschedules pending notifications by id; unknown ids are ignored |

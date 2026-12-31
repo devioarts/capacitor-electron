@@ -188,7 +188,7 @@ Events are emitted for `openInWebView()` only.
 | `browserPageLoaded` | none | Embedded page `did-finish-load` |
 | `browserPageNavigationCompleted` | `{ url }` | Embedded page navigation |
 
-Links in the web view to `file:`, `smb:`, `afp:`, `nfs:`, `ms-msdt:` and `search-ms:` are blocked. The window closes when its page calls `window.close()`.
+Pages in the web view can hand over only `http:`, `https:`, `mailto:` and `tel:` links to the system. Add other schemes, such as `zoommtg`, to `app.externalWindowAllowedSchemes` in `electron.config.ts`; the same list applies to windows opened with `windows.create({ url })`. The window closes when its page calls `window.close()`.
 
 `openInExternalBrowser()` and `openInSystemBrowser()` use `shell.openExternal()`, so Electron cannot observe page load or close events for them.
 

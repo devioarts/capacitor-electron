@@ -132,6 +132,7 @@ root (scaffolded by `cap-electron add`, sourced directly from
 with `appId`, `appName` and `webDir` filled in from your Capacitor config):
 
 ```typescript
+import type {} from '@devioarts/capacitor-electron'; // types of the Capacitor-only options
 import type { ElectronConfig } from '@devioarts/electron';
 
 const config: ElectronConfig = {
@@ -179,13 +180,14 @@ it's the same `ElectronConfig` type, not a fork. `electron/main.ts` imports
 this file directly and bundles it in, so there's no intermediate generated
 JSON for Electron's own settings anymore.
 
-Two fields are Capacitor-only additions (declaration merging, not part of
+Three fields are Capacitor-only additions (declaration merging, not part of
 `@devioarts/electron` itself):
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `app.protocol.capacitorFileAccess` | `'passive' \| 'all' \| { extensions: string[] }` | `'passive'` | File types served by `Capacitor.convertFileSrc()` under `loadMode: 'protocol'`. `'passive'` allows common image, media, and font files |
 | `capacitorPlugins.preferences` | `boolean` | `true` | Native `@capacitor/preferences` bridge. Set `false` to use the plugin's web/localStorage fallback |
+| `capacitorPlugins.filesystem.allowAnyPath` | `boolean` | `false` | Lets `@capacitor/filesystem` calls without `directory` reach any file, not only the mapped directories |
 
 `electron/main.ts` always enforces these `BrowserWindow` values, regardless of
 what `electron.config.ts` sets:

@@ -24,6 +24,7 @@ vi.mock('electron', () => ({
 
 const tmpDir = realFs.mkdtempSync(path.join(os.tmpdir(), 'cap-fs-test-'));
 
+let setCapacitorRuntimeConfig: typeof import('../../src/adapter/main/runtime-config.js').setCapacitorRuntimeConfig;
 let resolvePath: (filePath: string, directory?: string) => string;
 let resolveRemovablePath: (filePath: string, directory?: string) => Promise<string>;
 let Filesystem: new () => InstanceType<typeof import('../../src/adapter/main/plugins/filesystem-main.js')['Filesystem']>;
@@ -31,6 +32,7 @@ let Filesystem: new () => InstanceType<typeof import('../../src/adapter/main/plu
 beforeAll(async () => {
   mockGetPath.mockImplementation(() => tmpDir);
   const mod = await import('../../src/adapter/main/plugins/filesystem-main.js');
+  ({ setCapacitorRuntimeConfig } = await import('../../src/adapter/main/runtime-config.js'));
   resolvePath = mod.resolvePath;
   resolveRemovablePath = mod.resolveRemovablePath;
   Filesystem  = mod.Filesystem;
@@ -41,9 +43,21 @@ afterAll(() => { realFs.rmSync(tmpDir, { recursive: true, force: true }); });
 // ── resolvePath ───────────────────────────────────────────────────────────────
 
 describe('resolvePath — no directory (absolute mode)', () => {
-  it('returns the path resolved from cwd when no directory given', () => {
-    const result = resolvePath('/tmp/myfile.txt');
-    expect(result).toBe(path.resolve('/tmp/myfile.txt'));
+  const outside = path.resolve(path.dirname(tmpDir), `${path.basename(tmpDir)}-other`, 'file.txt');
+
+  it('accepts absolute paths inside the mapped directories', () => {
+    expect(resolvePath(path.join(tmpDir, 'myfile.txt'))).toBe(path.join(tmpDir, 'myfile.txt'));
+  });
+
+  it('accepts other paths only with allowAnyPath', () => {
+    expect(() => resolvePath(outside)).toThrow('allowAnyPath');
+    expect(() => resolvePath(path.join(tmpDir, '..', 'x'))).toThrow('allowAnyPath');
+    setCapacitorRuntimeConfig({ capacitorPlugins: { filesystem: { allowAnyPath: true } } });
+    try {
+      expect(resolvePath(outside)).toBe(outside);
+    } finally {
+      setCapacitorRuntimeConfig({});
+    }
   });
 });
 
@@ -320,6 +334,7 @@ describe('directory roots', () => {
     const outside = path.join(tmpDir, 'other');
     realFs.mkdirSync(path.join(home, 'Documents', 'x'), { recursive: true });
     realFs.mkdirSync(outside);
+    setCapacitorRuntimeConfig({ capacitorPlugins: { filesystem: { allowAnyPath: true } } });
     const previous = mockGetPath.getMockImplementation();
     mockGetPath.mockImplementation((name => name === 'home' ? home : path.join(home, 'Documents')));
     try {
@@ -334,6 +349,7 @@ describe('directory roots', () => {
         expect(await resolveRemovablePath(dir)).toBe(dir);
       }
     } finally {
+      setCapacitorRuntimeConfig({});
       mockGetPath.mockImplementation(previous!);
     }
   });

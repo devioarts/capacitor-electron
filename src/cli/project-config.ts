@@ -24,6 +24,8 @@ export function normalizeWebDir(webDir: string): string {
 
 export function adaptElectronConfig(source: string, meta: AppMeta): string {
   return replaceAll(source, [
+    // Adds the Capacitor-only options (capacitorPlugins, userDataName) to the type.
+    [`import type { ElectronConfig }`, `import type {} from '@devioarts/capacitor-electron';\nimport type { ElectronConfig }`],
     [`appId: 'com.example.app'`, `appId: ${JSON.stringify(meta.appId)}`],
     [`appName: 'My App'`, `appName: ${JSON.stringify(meta.appName)}`],
     // The Capacitor adapter serves the app and its files from its own scheme.

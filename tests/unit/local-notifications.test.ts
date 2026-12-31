@@ -200,6 +200,15 @@ describe('schedule — repeating every "second"', () => {
 
 // ── cancel ─────────────────────────────────────────────────────────────────────
 
+it('schedule rejects schedule.on without showing or scheduling anything', async () => {
+  const ln = new LocalNotifications();
+  await expect(ln.schedule({
+    notifications: [{ id: 1, title: 'Now' }, { id: 2, title: 'Monday', schedule: { on: { weekday: 2 } } }],
+  })).rejects.toThrow('schedule.on');
+  expect(showSpy).not.toHaveBeenCalled();
+  expect((await ln.getPending()).notifications).toEqual([]);
+});
+
 describe('cancel', () => {
   it('cancels a pending notification so it never fires', async () => {
     vi.useFakeTimers();

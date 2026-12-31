@@ -17,6 +17,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Stricter defaults** from `@devioarts/electron`. `cap-electron upgrade` tells 0.3 projects which of these apply to them:
   - Camera, screen capture, USB, HID, serial, web notifications and other permissions are denied unless listed in `security.allowedPermissions`, and only the app's own pages get them. `desktopCapture.getSources()` needs `'display-capture'`.
   - `FileViewer` opens local files only from `plugins.fileViewer.allowedDirectories`, which is empty by default. This also applies to `file:` URLs.
+  - `Filesystem` calls without `directory` reach only the mapped directories, unless `capacitorPlugins.filesystem.allowAnyPath` is `true`.
+  - Pages in `InAppBrowser.openInWebView()` and `Browser.open()` can hand over only web, `mailto:` and `tel:` links to the system, plus the schemes in `app.externalWindowAllowedSchemes`.
   - `Filesystem.rmdir()` and `rename()` refuse the home folder, the mapped directories, folders above them and disk roots.
   - Windows opened with `appPath` can't leave the app; links to other sites open in the browser.
   - Programs started through `externalCommands` are stopped when the app quits.
@@ -58,6 +60,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Scaffolded `template-electron`/`templates` code is now typechecked as part of `npm run typecheck` and `npm run build` (previously excluded — see AUDIT.md N9), which surfaced and fixed a real type error in `app.setVersion()` usage and an unsound array destructure in the InAppBrowser toolbar layout code.
 - Generated projects now get a `typescript` devDependency in `electron/package.json` (previously missing, causing `tsc: command not found` in scaffolded projects — AUDIT.md N9).
 - Preferences no longer treat a corrupted or unreadable `preferences.json` as empty and overwrite it on the next write. A corrupted file is kept as `preferences.json.corrupt-<timestamp>`; an unreadable one makes the call reject. File location and format are unchanged.
+- `LocalNotifications.schedule()` rejects `schedule.on`, which Electron doesn't support, instead of showing the notification immediately.
 - `Preferences.set()` stores numbers and other non-string values as strings; they were lost at the next start.
 - `Device.getId()` no longer replaces the stored id when its file can't be read.
 - `Filesystem.rmdir()` with an empty path no longer deletes the whole mapped directory. An empty path without `directory` is rejected.
@@ -78,7 +81,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **BREAKING:** `InAppBrowser.openInWebView()` and `Browser.open()` no longer share the app's main session when `electron.session.partition` is not set; they use their own persistent session (`persist:cap-electron-inappbrowser`). Previously `clearCache`/`clearSessionCache` could wipe the app's own cookies and storage, and `permissions.allowed` also applied to the main window. Apps that relied on sharing cookies or logins between the main window and the embedded browser must pass the login explicitly; existing logins inside the embedded browser are lost once on upgrade.
 - `cap-electron kill` no longer passes the project path through a shell (or into PowerShell code on Windows), and matches it literally instead of as a regular expression. It ends only Node, Bun and Electron processes and programs inside the project, not editors or projects whose path starts the same.
 - `cap-electron copy` rejects a `webDir` that contains `electron/`, lies inside `electron/app`, or has no `index.html`, before it deletes the previous `electron/app`.
-- Pages in `InAppBrowser.openInWebView()` can no longer open `file:`, `smb:`, `afp:`, `nfs:`, `ms-msdt:` and `search-ms:` addresses outside the app.
+- Pages in `InAppBrowser.openInWebView()` can no longer open local files, network shares or other programs through their links; see the stricter defaults above.
 - Untrusted pages get an answer to the preload's synchronous calls instead of freezing.
 
 ## [0.3.0] - 2026-07-08

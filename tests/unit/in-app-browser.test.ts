@@ -76,6 +76,7 @@ import {
   sanitizeWindowOptions,
   extraHeaders,
 } from '../../src/adapter/main/plugins/in-app-browser-main.js';
+import { setCapacitorRuntimeConfig } from '../../src/adapter/main/runtime-config.js';
 
 // ── parseWebUrl ───────────────────────────────────────────────────────────────
 
@@ -130,6 +131,18 @@ describe('parseWebUrl — blocked schemes', () => {
 // ── canOpenExternal ───────────────────────────────────────────────────────────
 
 describe('canOpenExternal', () => {
+  it('allows other apps only when the project lists their scheme', () => {
+    expect(canOpenExternal('tel:+420123456789')).toBe(true);
+    expect(canOpenExternal('zoommtg://zoom.us/join')).toBe(false);
+    setCapacitorRuntimeConfig({ app: { externalWindowAllowedSchemes: ['zoommtg'] } });
+    try {
+      expect(canOpenExternal('zoommtg://zoom.us/join')).toBe(true);
+      expect(canOpenExternal('foo:bar')).toBe(false);
+    } finally {
+      setCapacitorRuntimeConfig({});
+    }
+  });
+
   it('allows http:// URL', () => {
     expect(canOpenExternal('http://example.com')).toBe(true);
   });

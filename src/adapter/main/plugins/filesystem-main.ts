@@ -4,6 +4,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
+import { getCapacitorRuntimeConfig } from '../runtime-config.js';
 
 // ── Directory mapping ─────────────────────────────────────────────────────────
 
@@ -16,16 +17,26 @@ const DIR_MAP: Record<string, Parameters<typeof app.getPath>[0]> = {
   EXTERNAL_STORAGE: 'downloads',
 };
 
+function isWithin(base: string, target: string): boolean {
+  return target === base || target.startsWith(base + path.sep);
+}
+
 export function resolvePath(filePath: string, directory?: string): string {
-  // No directory = absolute path, an intentional desktop-only feature.
+  // No directory = absolute path, a desktop-only feature.
   if (!directory) {
     // path.resolve('') is the working directory: the project in development.
     if (!filePath) throw new Error('Path is required');
-    return path.resolve(filePath);
+    const absolute = path.resolve(filePath);
+    // The mapped directories are reachable through `directory` anyway, so paths from getUri() keep working.
+    const mapped = Object.values(DIR_MAP).some((name) => isWithin(path.resolve(app.getPath(name)), absolute));
+    if (!mapped && !getCapacitorRuntimeConfig()?.capacitorPlugins?.filesystem?.allowAnyPath) {
+      throw new Error(`"${absolute}" is outside the Filesystem directories. Pass \`directory\`, or set capacitorPlugins.filesystem.allowAnyPath in electron.config.ts to allow any path.`);
+    }
+    return absolute;
   }
   const base = path.resolve(app.getPath(DIR_MAP[directory] ?? 'userData'));
   const resolved = path.resolve(base, filePath);
-  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+  if (!isWithin(base, resolved)) {
     throw new Error(`Path traversal: "${filePath}" escapes the ${directory} directory`);
   }
   return resolved;
@@ -107,7 +118,7 @@ function targetDirectory(opts: AnyRecord, fromDirectory?: string): string | unde
  *   DATA / LIBRARY   → app.getPath('userData')
  *   CACHE            → app.getPath('temp')
  *   EXTERNAL / EXTERNAL_STORAGE → app.getPath('downloads')
- *   (no directory)   → path treated as absolute
+ *   (no directory)   → absolute path inside the directories above, or anywhere with allowAnyPath
  */
 export class Filesystem {
   async checkPermissions(): Promise<{ publicStorage: string }> {

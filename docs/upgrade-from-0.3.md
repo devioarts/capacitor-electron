@@ -43,6 +43,9 @@ Icons from `electron/assets/` are kept. If one is missing, the command adds a ne
 | WebUSB, WebHID, Web Serial | Add `'usb'`, `'hid'` or `'serial'` to `security.allowedPermissions` |
 | `new Notification()`, `Notification.permission` | Add `'notifications'` to `security.allowedPermissions`. `@capacitor/local-notifications` needs nothing. |
 | `@capacitor/file-viewer` with local files | List the folders in `plugins.fileViewer.allowedDirectories`, for example `['documents', 'downloads']` |
+| `Filesystem` with full paths and no `directory` | Only paths in Documents, Downloads, app data and temp work. For others, such as files from a dialog, set `capacitorPlugins.filesystem.allowAnyPath: true` |
+| InAppBrowser or Browser pages that open other apps | List the schemes in `app.externalWindowAllowedSchemes`. Web, `mailto:` and `tel:` links always work. |
+| `LocalNotifications` with `schedule.on` | Use `schedule.at` or `schedule.every`; `on` is rejected |
 | `externalCommands` | Programs still running are stopped when the app quits |
 | Windows opened with `appPath` | Links to other sites open in the browser |
 | `Filesystem.rmdir()` | Deletes what is inside a directory, never the whole `Directory.Data`, `Directory.Documents`, the home folder or a disk |

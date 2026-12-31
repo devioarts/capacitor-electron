@@ -14,6 +14,7 @@ interface NotifSchema {
     every?: 'year' | 'month' | 'two-weeks' | 'week' | 'day' | 'hour' | 'minute' | 'second';
     count?: number;
     repeats?: boolean;
+    on?: unknown;
   };
   extra?: unknown;
   actionTypeId?: string;
@@ -156,7 +157,7 @@ function scheduleLongTimeout(cb: () => void, delayMs: number): { cancel: () => v
  * All state (pending timers, delivered list) is in-memory and resets on restart.
  *
  * Limitations:
- * - `schedule.on` (calendar-style scheduling) is not supported — Electron has no
+ * - `schedule.on` (calendar-style scheduling) is rejected — Electron has no
  *   OS-level notification scheduler.
  * - Custom notification sounds are not supported.
  * - One text-input action per notification, and none on Linux; the system
@@ -178,6 +179,10 @@ export class LocalNotifications {
 
   async schedule(opts: Record<string, unknown>): Promise<{ notifications: NotifSchema[] }> {
     const notifications = (opts['notifications'] as NotifSchema[] | undefined) ?? [];
+    // Before anything is scheduled: these used to be shown immediately.
+    if (notifications.some((n) => n.schedule?.on)) {
+      throw new Error('schedule.on is not supported on Electron. Use schedule.at or schedule.every.');
+    }
     for (const n of notifications) {
       cancelById(n.id);
       const sched = n.schedule;

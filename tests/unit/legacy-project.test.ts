@@ -126,6 +126,20 @@ describe('convertLegacyConfig', () => {
     const all = convertLegacyConfig(root, {}, { appId: 'a.b', appName: 'Shop', webDir: 'www' }).notes.join('\n');
     expect(all).toContain('plugins.fileViewer.allowedDirectories');
     expect(all).toContain('Filesystem.rmdir()');
+    expect(all).not.toContain('allowAnyPath');
+  });
+
+  it.each([
+    ['@capacitor/filesystem', 'Filesystem.readFile({ path: getPath(x), directory: Directory.Data })', 'Filesystem.readFile({ path: getPath(x) })', 'allowAnyPath'],
+    ['@capacitor/local-notifications', 'n({ schedule: { at } }); emitter.on()', 'n({ schedule: { on: { weekday: 2 } } })', 'schedule.on'],
+  ])('mentions %s only when the call needs a change', (name, fine, affected, note) => {
+    const notes = (code: string) => {
+      write('src/a.ts', code);
+      write('package.json', JSON.stringify({ version: '1.0.0', dependencies: { [name]: '8' } }));
+      return convertLegacyConfig(root, {}, { appId: 'a.b', appName: 'Shop', webDir: 'www' }).notes.join();
+    };
+    expect(notes(fine)).not.toContain(note);
+    expect(notes(`${fine}; ${affected}`)).toContain(note);
   });
 
   it('warns when the packaged version would change', () => {

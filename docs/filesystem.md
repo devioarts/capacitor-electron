@@ -29,13 +29,19 @@ The Capacitor `Directory` enum maps to Electron paths:
 | `CACHE`               | `app.getPath('temp')` |
 | `EXTERNAL`            | `app.getPath('downloads')` |
 | `EXTERNAL_STORAGE`    | `app.getPath('downloads')` |
-| *(omitted)*           | `path` is treated as an absolute path |
+| *(omitted)*           | `path` is an absolute path, see below |
 
-Omitting `directory` is a desktop-only escape hatch for absolute paths. It is
-useful for files selected through native dialogs or paths already approved by
-your app, but it also means the main process will read/write the exact path the
-renderer passes. Keep this API behind trusted UI flows and prefer a Capacitor
-`Directory` value for app-owned data.
+Without `directory`, `path` is an absolute path. It must lie in one of the mapped
+directories above, so paths returned by `getUri()` or `readdir()` work. Any other
+path is rejected unless you allow it in `electron.config.ts`:
+
+```typescript
+capacitorPlugins: { filesystem: { allowAnyPath: true } },
+```
+
+Turn it on when your app works with files the user picks in a system dialog. The
+page can then read, change and delete any file the user can, so load only your
+own code in it.
 
 `Directory.CACHE` maps to Electron's `temp` path. Treat it as volatile storage:
 the operating system or cleanup tools may delete files there without app-level

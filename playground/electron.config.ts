@@ -1,3 +1,4 @@
+import type {} from '@devioarts/capacitor-electron';
 import type { ElectronConfig } from '@devioarts/electron';
 
 const config: ElectronConfig = {
@@ -34,6 +35,9 @@ const config: ElectronConfig = {
     // Lets the Capture page list screens and windows.
     allowedPermissions: ['display-capture'],
   },
+
+  // Lets the Filesystem page use absolute paths.
+  capacitorPlugins: { filesystem: { allowAnyPath: true } },
 
   // Lets the File viewer page open local files from these folders.
   plugins: { fileViewer: { allowedDirectories: ['documents', 'downloads'] } },

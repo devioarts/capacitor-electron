@@ -18,6 +18,7 @@ const read = (name: string) => readFileSync(join(root, name), 'utf-8');
 describe('writeProjectConfigs', () => {
   it('carries the Capacitor identity and web dir into both configs', () => {
     expect(writeProjectConfigs(templates, root, meta)).toEqual(['electron.config.ts', 'electron-builder.config.ts', 'assets/icon.png']);
+    expect(read('electron.config.ts')).toContain(`import type {} from '@devioarts/capacitor-electron';`);
 
     const config = read('electron.config.ts');
     expect(config).toContain(`appId: "cz.example.shop"`);

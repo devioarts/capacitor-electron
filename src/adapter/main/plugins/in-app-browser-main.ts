@@ -7,13 +7,13 @@ import {
   type BrowserWindowConstructorOptions,
   type Session,
 } from 'electron';
+import { normalizeExternalWindowSchemes } from '@devioarts/electron/main';
 import { emitPluginEvent, registerPlugin, type AnyRecord, type EventHooks } from '../capacitor-plugin-ipc.js';
+import { getCapacitorRuntimeConfig } from '../runtime-config.js';
 
 const WEB_SCHEMES = new Set(['http:', 'https:']);
-// Pages in the web view are untrusted: no scripts, local files, network shares or known Windows exploits.
-const BLOCKED_SCHEMES = new Set([
-  'javascript:', 'data:', 'vbscript:', 'file:', 'smb:', 'afp:', 'nfs:', 'ms-msdt:', 'search-ms:',
-]);
+// Pages in the web view are untrusted: any other scheme needs app.externalWindowAllowedSchemes.
+const EXTERNAL_SCHEMES = new Set([...WEB_SCHEMES, 'mailto:', 'tel:']);
 const TOOLBAR_HEIGHT = 44;
 const DEFAULT_PARTITION = 'persist:cap-electron-inappbrowser';
 
@@ -74,7 +74,9 @@ export function parseWebUrl(rawUrl: unknown): string {
 
 export function canOpenExternal(url: string): boolean {
   const protocol = protocolOf(url);
-  return protocol !== null && !BLOCKED_SCHEMES.has(protocol);
+  if (protocol === null) return false;
+  return EXTERNAL_SCHEMES.has(protocol)
+    || normalizeExternalWindowSchemes(getCapacitorRuntimeConfig()?.app?.externalWindowAllowedSchemes).has(protocol);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
