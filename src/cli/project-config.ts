@@ -33,13 +33,7 @@ export function adaptElectronConfig(source: string, meta: AppMeta): string {
 }
 
 export function adaptBuilderConfig(source: string, meta: AppMeta): string {
-  // Capacitor plugins may load files from their own package at runtime (e.g. SQLite's
-  // worker), so unlike a plain @devioarts/electron app this one must ship node_modules.
-  const withNodeModules = source.replace(/(?:^ *\/\/.*\n)*^ *'!node_modules\/\*\*\/\*',\n/m, '');
-  if (withNodeModules.includes('!node_modules')) {
-    throw new Error("electron-builder.config.ts: could not remove the node_modules exclusion — @devioarts/electron's template may have changed.");
-  }
-  return replaceAll(withNodeModules, [
+  return replaceAll(source, [
     [`'dist/**/*',`, [
       `${JSON.stringify(`${normalizeWebDir(meta.webDir)}/**/*`)},`,
       `    // Plugins read their capacitor.config sections from this file at runtime.`,

@@ -29,7 +29,7 @@ describe('writeProjectConfigs', () => {
     expect(builder).toContain(`"www/**/*"`);
     expect(builder).not.toContain(`'dist/**/*'`);
     expect(builder).toContain(`{ from: 'electron', to: '.', filter: ['capacitor.config.json'] }`);
-    // Plugins load files from their own package at runtime.
+    // Plugins load files from their own package at runtime, e.g. SQLite's worker.
     expect(builder).not.toContain('!node_modules');
     expect(builder).toContain(`'assets/**/*',`);
   });
