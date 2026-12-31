@@ -158,7 +158,49 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     notes.push(`The app version was ${version} (electron/package.json), but 1.0 packages the version from the root package.json (${rootVersion ?? 'not set'}). Set a higher version than the last release there, otherwise installed apps won't update.`);
   }
 
+  notes.push(...stricterDefaultNotes(root, webDir, externalCommands !== undefined));
   return { electronConfig, builderConfig, notes };
+}
+
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|html)$/;
+
+/** 1.0 allows less by default. Mentions only what the project's own web code uses. */
+function stricterDefaultNotes(root: string, webDir: string, externalCommands: boolean): string[] {
+  const skipped = new Set(['node_modules', 'electron', BACKUP_DIR, 'ios', 'android', 'dist', 'build', webDir]);
+  let source = '';
+  const read = (dir: string): void => {
+    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const file = path.posix.join(dir, entry.name);
+      if (entry.name.startsWith('.') || skipped.has(entry.name) || skipped.has(file)) continue;
+      if (entry.isDirectory()) read(file);
+      else if (entry.isFile() && SOURCE_FILE.test(entry.name)) source += fs.readFileSync(path.join(root, file), 'utf-8') + '\n';
+    }
+  };
+  read('');
+
+  const pkg = readJson(path.join(root, 'package.json'));
+  const uses = (name: string): boolean => name in { ...record(pkg['dependencies']), ...record(pkg['devDependencies']) };
+  const permissions = ([
+    [/\bdesktopCapture\b/, 'display-capture'],
+    [/\bnavigator\s*\??\.\s*usb\b/, 'usb'],
+    [/\bnavigator\s*\??\.\s*hid\b/, 'hid'],
+    [/\bnavigator\s*\??\.\s*serial\b/, 'serial'],
+    [/\bnew\s+(?:window\.)?Notification\(|(?<!\w)Notification\.(?:permission|requestPermission)\b/, 'notifications'],
+  ] as const).filter(([pattern]) => pattern.test(source)).map(([, name]) => `'${name}'`);
+
+  const notes: string[] = [];
+  if (permissions.length > 0) {
+    notes.push(`Your code uses features that 1.0 denies by default. Add to electron.config.ts: security.allowedPermissions: [${permissions.join(', ')}].`);
+  }
+  if (uses('@capacitor/file-viewer')) {
+    notes.push("FileViewer opens local files only from the folders in plugins.fileViewer.allowedDirectories in electron.config.ts, and none are allowed by default. Example: ['documents', 'downloads'].");
+  }
+  if (externalCommands) notes.push('Programs started through externalCommands now end when the app quits.');
+  if (/\bappPath\b/.test(source)) notes.push('Links to other sites in windows opened with appPath now open in the browser.');
+  if (uses('@capacitor/filesystem') && /\.\s*rmdir\s*\(/.test(source)) {
+    notes.push('Filesystem.rmdir() no longer deletes a whole directory such as Directory.Data, only what is inside it.');
+  }
+  return notes;
 }
 
 export function renderElectronConfig(config: Json): string {

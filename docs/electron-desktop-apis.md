@@ -190,7 +190,7 @@ const sources = await window.Electron.desktopCapture.getSources({
 
 Returns source ids, names, display ids, thumbnails, and app icons as data URLs when available.
 
-Capturing a source with `getUserMedia()` or `getDisplayMedia()` needs `'display-capture'` in `security.allowedPermissions` (`electron.config.ts`); `'media'` covers only camera and microphone.
+`getSources()` and capturing a source with `getUserMedia()` or `getDisplayMedia()` need `'display-capture'` in `security.allowedPermissions` (`electron.config.ts`); `'media'` covers only camera and microphone.
 
 Official reference: Electron [desktopCapturer](https://electronjs.org/docs/latest/api/desktop-capturer).
 

@@ -25,12 +25,14 @@ vi.mock('electron', () => ({
 const tmpDir = realFs.mkdtempSync(path.join(os.tmpdir(), 'cap-fs-test-'));
 
 let resolvePath: (filePath: string, directory?: string) => string;
+let resolveRemovablePath: (filePath: string, directory?: string) => Promise<string>;
 let Filesystem: new () => InstanceType<typeof import('../../src/adapter/main/plugins/filesystem-main.js')['Filesystem']>;
 
 beforeAll(async () => {
   mockGetPath.mockImplementation(() => tmpDir);
   const mod = await import('../../src/adapter/main/plugins/filesystem-main.js');
   resolvePath = mod.resolvePath;
+  resolveRemovablePath = mod.resolveRemovablePath;
   Filesystem  = mod.Filesystem;
 });
 
@@ -310,6 +312,30 @@ describe('directory roots', () => {
   it('an empty path without a directory is not the working directory', () => {
     // resolvePath only: rmdir here would delete the working directory if this ever regressed.
     expect(() => resolvePath('')).toThrow('Path is required');
+  });
+
+  // Only the check: calling rmdir() on these would delete real folders if it ever regressed.
+  it('never removes the home folder, a mapped directory, a folder above them or a disk root', async () => {
+    const home = path.join(tmpDir, 'Users', 'me');
+    const outside = path.join(tmpDir, 'other');
+    realFs.mkdirSync(path.join(home, 'Documents', 'x'), { recursive: true });
+    realFs.mkdirSync(outside);
+    const previous = mockGetPath.getMockImplementation();
+    mockGetPath.mockImplementation((name => name === 'home' ? home : path.join(home, 'Documents')));
+    try {
+      const refused = [home, path.join(home, 'Documents'), path.join(home, 'Documents', 'x', '..'), path.dirname(home), path.parse(home).root];
+      if (process.platform !== 'win32') {
+        realFs.symlinkSync(path.dirname(home), path.join(outside, 'link'));
+        refused.push(path.join(outside, 'link', 'me'));
+      }
+      if (process.platform !== 'linux') refused.push(home.toUpperCase());
+      for (const dir of refused) await expect(resolveRemovablePath(dir), dir).rejects.toThrow('cannot be removed');
+      for (const dir of [outside, path.join(home, 'Documents', 'x'), path.join(home, 'Documents2')]) {
+        expect(await resolveRemovablePath(dir)).toBe(dir);
+      }
+    } finally {
+      mockGetPath.mockImplementation(previous!);
+    }
   });
 
   it.skipIf(process.platform === 'win32')('readdir skips a broken link and follows a directory link', async () => {

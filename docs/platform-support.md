@@ -41,7 +41,7 @@ Official API references:
 | `Dialog.alert()` / `confirm()` | Yes | Yes | Yes | Native message boxes. |
 | `Dialog.prompt()` | No | No | No | Always returns `{ value: '', cancelled: true }`. |
 | `FileTransfer.downloadFile()` / `uploadFile()` | Yes | Yes | Yes | Uses Node.js streams and `fetch`; progress is emitted from the main process. |
-| `FileViewer` open/preview methods | Yes | Yes | Yes | Uses OS file associations via Electron `shell`. |
+| `FileViewer` open/preview methods | Yes | Yes | Yes | Uses OS file associations via Electron `shell`. Local files need `plugins.fileViewer.allowedDirectories`. |
 | `LocalNotifications.schedule()` | Partial | Partial | Partial | Uses Electron `Notification`; delivery is not persisted across restarts. |
 | `LocalNotifications.registerActionTypes()` | Partial | Partial | Partial | Buttons need a signed app on macOS and a notification server with `actions` on Linux; text reply works on macOS and Windows only. |
 | `LocalNotifications` Android channel/exact-alarm methods | Stub | Stub | Stub | Present for API compatibility only. |
@@ -63,7 +63,7 @@ Official API references:
 | `downloads` | Yes | Yes | Yes | Uses Electron `will-download` and `DownloadItem`. |
 | `externalCommands` | Yes | Yes | Yes | Runs allowlisted commands via Node.js `spawn()` with `shell: false`; actual command availability depends on config and the host OS. |
 | `print` / `printToPDF` | Yes | Yes | Yes | Printer availability is OS/environment dependent. |
-| `desktopCapture` | Partial | Partial | Partial | OS screen-recording permissions and window manager behavior apply. Capturing needs `'display-capture'` in `security.allowedPermissions`. |
+| `desktopCapture` | Partial | Partial | Partial | OS screen-recording permissions and window manager behavior apply. Listing sources and capturing need `'display-capture'` in `security.allowedPermissions`. |
 | `autoLaunch` | Yes | Yes | No | Linux returns `false`; create a desktop-environment autostart entry manually. |
 | `nativeTheme` | Yes | Yes | Yes | Depends on Electron `nativeTheme` support in the current OS theme environment. |
 | `windows` | Yes | Yes | Yes | Managed secondary windows; renderer-created windows load `http`/`https`; configured non-web links can be handed off externally. |

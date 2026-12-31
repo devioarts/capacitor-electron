@@ -31,7 +31,12 @@ const config: ElectronConfig = {
     csp: false,
     // Lets the Session page exercise setProxy()/setUserAgent().
     allowSessionOverrides: true,
+    // Lets the Capture page list screens and windows.
+    allowedPermissions: ['display-capture'],
   },
+
+  // Lets the File viewer page open local files from these folders.
+  plugins: { fileViewer: { allowedDirectories: ['documents', 'downloads'] } },
 
   ui: {
     splashScreen: {

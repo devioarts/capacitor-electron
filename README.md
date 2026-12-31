@@ -344,7 +344,13 @@ import { FileViewer } from '@capacitor/file-viewer';
 await FileViewer.openDocumentFromLocalPath({ path: '/absolute/path/report.pdf' });
 ```
 
-Opens local files and URLs with the OS default application. See [docs/file-viewer.md](docs/file-viewer.md).
+Opens local files and URLs with the OS default application. Local files open only from the folders listed in `electron.config.ts`; none are allowed by default:
+
+```typescript
+plugins: { fileViewer: { allowedDirectories: ['documents', 'downloads'] } },
+```
+
+See [docs/file-viewer.md](docs/file-viewer.md).
 
 ### File Transfer
 
@@ -585,6 +591,24 @@ security: {
 ```
 
 See [docs/content-security-policy.md](docs/content-security-policy.md) for defaults, common scenarios, and how to disable.
+
+### Permissions
+
+Camera, screen capture, location and similar web features are denied until you list them in `electron.config.ts`. They go only to the app's own pages. When something is denied, the terminal running the app names the permission to add.
+
+```typescript
+security: {
+  allowedPermissions: ['media', 'display-capture'],
+},
+```
+
+| Feature | Permission |
+|---|---|
+| Camera, microphone | `'media'` |
+| Screen capture, including `window.Electron.desktopCapture.getSources()` | `'display-capture'` |
+| Location | `'geolocation'` |
+| Web notifications (`new Notification()`; `@capacitor/local-notifications` needs nothing) | `'notifications'` |
+| WebUSB / WebHID / Web Serial | `'usb'` / `'hid'` / `'serial'` |
 
 ---
 

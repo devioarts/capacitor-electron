@@ -14,6 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `safeStorage.encryptString()`, `decryptString()`, and `isEncryptionAvailable()` are deprecated and removed in Electron 46; use the async variants in your own code. `window.Electron.secureStorage` already does and still reads existing values.
   - Sandboxed preload scripts no longer have `Buffer`, `setImmediate`, or `require('events' | 'timers' | 'url')`.
   - On Linux, badge counts and window progress bars need a packaged app with `appId` set and a dock or taskbar that supports the LauncherEntry D-Bus API. `cap-electron build` sets up the app side.
+- **Stricter defaults** from `@devioarts/electron`. `cap-electron upgrade` tells 0.3 projects which of these apply to them:
+  - Camera, screen capture, USB, HID, serial, web notifications and other permissions are denied unless listed in `security.allowedPermissions`, and only the app's own pages get them. `desktopCapture.getSources()` needs `'display-capture'`.
+  - `FileViewer` opens local files only from `plugins.fileViewer.allowedDirectories`, which is empty by default. This also applies to `file:` URLs.
+  - `Filesystem.rmdir()` and `rename()` refuse the home folder, the mapped directories, folders above them and disk roots.
+  - Windows opened with `appPath` can't leave the app; links to other sites open in the browser.
+  - Programs started through `externalCommands` are stopped when the app quits.
 - Generated projects use TypeScript 7 in `electron/package.json` (previously 5). `cap-electron upgrade --all` updates existing projects too; TypeScript 7 no longer has the classic compiler API, so tools in `electron/` that import `typescript` need a version that supports it.
 - **Rearchitected as a thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron)**, a new standalone Electron toolkit package. All 27 generic Electron desktop modules previously implemented in `src/template-electron/src/system/static/electron-api/*` (tray, menu, shortcuts, CSP, deep-links, custom protocol, updater, window-state, secure-storage, power-monitor, downloads, print, desktop-capture, auto-launch, native-theme, external-commands, managed windows, session, dialogs, screen, and more) are deleted from this package entirely and now come from `@devioarts/electron`'s `createElectronApp()`/`createElectronBridge()`.
 - `window.Electron.*` is now built by `@devioarts/electron` itself. The property names, method signatures, and TypeScript types are **not** guaranteed to match the pre-1.0 shape 1:1 — review `@devioarts/electron`'s own docs when upgrading and update any renderer code calling `window.Electron.*` directly.
@@ -54,7 +60,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Preferences no longer treat a corrupted or unreadable `preferences.json` as empty and overwrite it on the next write. A corrupted file is kept as `preferences.json.corrupt-<timestamp>`; an unreadable one makes the call reject. File location and format are unchanged.
 - `Preferences.set()` stores numbers and other non-string values as strings; they were lost at the next start.
 - `Device.getId()` no longer replaces the stored id when its file can't be read.
-- `Filesystem.rmdir()` and `rename()` refuse the mapped directory itself; an empty path deleted the whole folder. An empty path without `directory` is rejected.
+- `Filesystem.rmdir()` with an empty path no longer deletes the whole mapped directory. An empty path without `directory` is rejected.
 - `Filesystem.readdir()` no longer fails because of one broken link, and reports a link to a directory as a directory.
 - An interrupted `FileTransfer.downloadFile()` no longer replaces the existing file with an incomplete one.
 - `ActionSheet.showActions()` no longer reports the first option when the dialog is dismissed: it returns the `CANCEL` option, or `-1` with `canceled: true`.

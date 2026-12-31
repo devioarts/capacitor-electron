@@ -26,9 +26,24 @@ If the command stops, for example because `npm install` failed, fix the problem 
 3. Check the version in the root `package.json`. 0.3 packaged the version from `electron/package.json`, 1.0 packages the root one. If it is not higher than your last release, installed apps won't update.
 4. Import `window.Electron` types from `@devioarts/electron` instead of `@devioarts/capacitor-electron`.
 5. If the Capacitor config reads `process.env`, remove secrets from the two new files. They contain the values from the moment of the upgrade.
-6. Move your own code, see below.
+6. Check the stricter defaults below.
+7. Move your own code, see below.
 
 `cap-electron build` now writes to `release/` in the project root.
+
+## Stricter defaults
+
+1.0 allows less until you turn it on in `electron.config.ts`. The command prints the lines that apply to your project.
+
+| Your app uses | What to do |
+|---|---|
+| `window.Electron.desktopCapture` | Add `'display-capture'` to `security.allowedPermissions` |
+| WebUSB, WebHID, Web Serial | Add `'usb'`, `'hid'` or `'serial'` to `security.allowedPermissions` |
+| `new Notification()`, `Notification.permission` | Add `'notifications'` to `security.allowedPermissions`. `@capacitor/local-notifications` needs nothing. |
+| `@capacitor/file-viewer` with local files | List the folders in `plugins.fileViewer.allowedDirectories`, for example `['documents', 'downloads']` |
+| `externalCommands` | Programs still running are stopped when the app quits |
+| Windows opened with `appPath` | Links to other sites open in the browser |
+| `Filesystem.rmdir()` | Deletes what is inside a directory, never the whole `Directory.Data`, `Directory.Documents`, the home folder or a disk |
 
 ## Moving your own code
 

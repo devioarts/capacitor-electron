@@ -100,6 +100,24 @@ describe('convertLegacyConfig', () => {
     expect(notes.join()).toContain('builder.files');
   });
 
+  it('mentions the stricter defaults only when the project uses what they limit', () => {
+    write('www/bundle.js', 'desktopCapture; navigator.usb; appPath');
+    write('node_modules/x/index.js', 'new Notification("x")');
+    write('src/a.ts', 'LocalNotifications.requestPermissions(); files.rmdir({ path });');
+    expect(convert().notes).toEqual([]);
+
+    write('src/pages/b.vue', 'window.Electron.desktopCapture.getSources(); navigator.serial; windows.create({ appPath: "#/x" }); Notification.permission');
+    const { notes } = convert({ app: { externalCommands: { tool: { command: 'tool', resolve: 'path' } } } });
+    expect(notes.join('\n')).toContain("security.allowedPermissions: ['display-capture', 'serial', 'notifications']");
+    expect(notes.join('\n')).toMatch(/externalCommands[^]*appPath/);
+    expect(notes).toHaveLength(3);
+
+    write('package.json', JSON.stringify({ version: '1.0.0', dependencies: { '@capacitor/filesystem': '8', '@capacitor/file-viewer': '2' } }));
+    const all = convertLegacyConfig(root, {}, { appId: 'a.b', appName: 'Shop', webDir: 'www' }).notes.join('\n');
+    expect(all).toContain('plugins.fileViewer.allowedDirectories');
+    expect(all).toContain('Filesystem.rmdir()');
+  });
+
   it('warns when the packaged version would change', () => {
     write('package.json', '{}');
     write('electron/package.json', JSON.stringify({ name: 'shop', version: '2.3.1' }));

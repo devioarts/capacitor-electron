@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
+import { resolveViewerPath } from '@devioarts/electron/main';
 import { registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
 import { getCapacitorRuntimeConfig } from '../runtime-config.js';
 
@@ -24,10 +25,14 @@ function resourcePath(rel: string): string {
   return resolved;
 }
 
-async function openLocalPath(rawPath: string): Promise<void> {
+// For paths from the page: only files in plugins.fileViewer.allowedDirectories.
+async function openAllowedPath(rawPath: string): Promise<void> {
   if (!rawPath) throw new Error('File path is required');
-  const abs = path.resolve(pathFromMaybeFileUrl(rawPath));
-  if (!fs.existsSync(abs)) throw new Error(`File does not exist: ${rawPath}`);
+  await openLocalPath(resolveViewerPath(pathFromMaybeFileUrl(rawPath), getCapacitorRuntimeConfig() ?? {}));
+}
+
+async function openLocalPath(abs: string): Promise<void> {
+  if (!fs.existsSync(abs)) throw new Error(`File does not exist: ${abs}`);
   const err = await shell.openPath(abs);
   if (err) throw new Error(err);
 }
@@ -36,7 +41,8 @@ async function openUrl(rawUrl: string): Promise<void> {
   if (!rawUrl) throw new Error('URL is required');
   let url: URL;
   try { url = new URL(rawUrl); } catch { throw new Error(`Malformed URL: ${rawUrl}`); }
-  if (!['http:', 'https:', 'file:'].includes(url.protocol)) {
+  if (url.protocol === 'file:') return openAllowedPath(url.href);
+  if (!['http:', 'https:'].includes(url.protocol)) {
     throw new Error(`Unsupported URL scheme for FileViewer: ${url.protocol}`);
   }
   await shell.openExternal(url.href);
@@ -49,7 +55,7 @@ async function openUrl(rawUrl: string): Promise<void> {
  */
 class FileViewer {
   async openDocumentFromLocalPath(opts: AnyRecord): Promise<void> {
-    await openLocalPath(opts['path'] as string);
+    await openAllowedPath(opts['path'] as string);
   }
 
   async openDocumentFromResources(opts: AnyRecord): Promise<void> {

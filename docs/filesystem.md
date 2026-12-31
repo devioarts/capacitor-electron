@@ -136,7 +136,7 @@ await Filesystem.mkdir({ path, directory?, recursive? });
 await Filesystem.rmdir({ path, directory?, recursive? });
 ```
 
-`recursive: true` → removes the directory and all its contents. The `directory` itself (an empty `path`) is never removed.
+`recursive: true` → removes the directory and all its contents. The mapped directories themselves (an empty `path`), the home folder, folders above them and disk roots are never removed, with or without `directory`.
 
 ### `readdir(options)`
 
@@ -221,7 +221,7 @@ const { type, size, mtime, ctime, uri, path } = await Filesystem.stat({ path, di
 await Filesystem.rename({ from, to, directory?, toDirectory? });
 ```
 
-Renames or moves a file or directory. `directory` is the source directory; `toDirectory` is the destination directory. If `toDirectory` is omitted, the destination uses `directory`. Cross-directory moves work only within the same filesystem volume. The `directory` itself can't be renamed.
+Renames or moves a file or directory. `directory` is the source directory; `toDirectory` is the destination directory. If `toDirectory` is omitted, the destination uses `directory`. Cross-directory moves work only within the same filesystem volume. Folders that `rmdir()` refuses can't be renamed either.
 
 ### `copy(options)`
 

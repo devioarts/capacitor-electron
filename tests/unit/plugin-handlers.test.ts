@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { createServer } from 'http';
 import type { AddressInfo } from 'net';
 import * as ElectronMock from '../__mocks__/electron.js';
@@ -97,6 +98,37 @@ it('Device.getId keeps the stored id when it cannot be read', async () => {
   fs.rmdirSync(file);
   fs.renameSync(`${file}.saved`, file);
   expect(await call('Device-getId')).toEqual({ identifier });
+});
+
+it('FileViewer opens local files only from the allowed folders, also through a file: URL', async () => {
+  const { setCapacitorRuntimeConfig } = await import('../../src/adapter/main/runtime-config.js');
+  const openPath = vi.spyOn(ElectronMock.shell, 'openPath').mockResolvedValue('');
+  const openExternal = vi.spyOn(ElectronMock.shell, 'openExternal').mockResolvedValue(undefined);
+  const allowed = path.join(root, 'reports');
+  const inside = path.join(allowed, 'a b.pdf');
+  const outside = path.join(root, 'secret.txt');
+  fs.mkdirSync(allowed);
+  for (const file of [inside, outside]) fs.writeFileSync(file, 'x');
+  const attempts = (file: string): Array<[string, Record<string, string>]> => [
+    ['openDocumentFromLocalPath', { path: file }],
+    ['previewMediaContentFromLocalPath', { path: pathToFileURL(file).href }],
+    ['openDocumentFromUrl', { url: pathToFileURL(file).href }],
+  ];
+  const failed = async ([method, opts]: [string, Record<string, string>]) =>
+    (await call(`FileViewer-${method}`, opts))?.['__capacitorElectronPluginError'] === true;
+  try {
+    for (const attempt of attempts(inside)) expect(await failed(attempt), 'nothing allowed by default').toBe(true);
+    setCapacitorRuntimeConfig({ plugins: { fileViewer: { allowedDirectories: [allowed] } } });
+    for (const attempt of [...attempts(outside), ...attempts(`${allowed}/../secret.txt`)]) expect(await failed(attempt)).toBe(true);
+    expect(openPath).not.toHaveBeenCalled();
+    for (const attempt of attempts(inside)) expect(await failed(attempt)).toBe(false);
+    expect(openPath.mock.calls).toEqual([[inside], [inside], [inside]]);
+    expect(openExternal).not.toHaveBeenCalled();
+  } finally {
+    setCapacitorRuntimeConfig({});
+    openPath.mockRestore();
+    openExternal.mockRestore();
+  }
 });
 
 it('FileViewer opens a copy of a resource packaged in app.asar', async () => {

@@ -168,6 +168,8 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 ### Desktop Capture — Playground: **Capture tab**
 
+Needs `security.allowedPermissions: ['display-capture']`, set in the playground. Without it `getSources()` rejects with `NOT_CONFIGURED`.
+
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
 | `getSources(['screen'])` | Capture → select **screen** → **getSources()** → Expected: list of screen sources; each card shows source name, id, thumbnail image | ✅ | ✅ | ✅ | macOS: requires Screen Recording permission |
@@ -393,8 +395,8 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `openDocumentFromLocalPath(path)` | File viewer → enter absolute file path → **openDocumentFromLocalPath()** → Expected: file opens in OS default app (e.g. PDF → Preview / Acrobat) | 🧪 | 🧪 | 🧪 | Uses `shell.openPath` |
-| `openDocumentFromUrl(url)` | Enter file URL or HTTP URL → **openDocumentFromUrl()** → Expected: downloaded and opened; or `file://` URL opened directly | 🧪 | 🧪 | 🧪 | |
+| `openDocumentFromLocalPath(path)` | File viewer → enter absolute path of a file in Documents or Downloads → **openDocumentFromLocalPath()** → Expected: file opens in OS default app (e.g. PDF → Preview / Acrobat); a file elsewhere → error naming `plugins.fileViewer.allowedDirectories` | 🧪 | 🧪 | 🧪 | Uses `shell.openPath` |
+| `openDocumentFromUrl(url)` | Enter HTTP URL → **openDocumentFromUrl()** → Expected: opens in the browser; a `file://` URL behaves like `openDocumentFromLocalPath` | 🧪 | 🧪 | 🧪 | |
 | `openDocumentFromResources(fileName)` | Enter bundled resource name → **openDocumentFromResources()** → Expected: bundled file opened in default app | 🧪 | 🧪 | 🧪 | |
 | Preview aliases | `previewFileFromLocalPath` / `previewFileFromUrl` → Expected: identical behaviour to corresponding `openDocument*` methods | 🧪 | 🧪 | 🧪 | Aliases — same implementation |
 
@@ -413,7 +415,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `mkdir()` | Enter directory path → **mkdir()** → `readdir()` → Expected: directory appears in listing | ✅ | ✅ | ✅ | |
 | `mkdir()` — recursive | Enter nested path → enable recursive → **mkdir()** → Expected: all intermediate directories created | ✅ | ✅ | ✅ | |
 | `readdir()` | Create files in directory → **readdir()** → Expected: array of file/dir entries | ✅ | ✅ | ✅ | |
-| `rmdir()` — recursive | Create directory with files → enable recursive → **rmdir()** → Expected: directory and all contents removed | ✅ | ✅ | ✅ | |
+| `rmdir()` — recursive | Create directory with files → enable recursive → **rmdir()** → Expected: directory and all contents removed; an empty path → error, nothing deleted | ✅ | ✅ | ✅ | Refusal of the whole directory: unit tests only |
 | `rename()` | Create file → **rename()** to new path → Expected: file at new path; original path gone | ✅ | ✅ | ✅ | |
 | `copy()` | Create file → **copy()** to new path → Expected: both original and copy exist with identical content | ✅ | ✅ | ✅ | |
 | Directory: `DOCUMENTS` | Select DOCUMENTS → write/read → Expected: file in system Documents folder | ✅ | ✅ | ✅ | |

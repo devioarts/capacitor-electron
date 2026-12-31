@@ -31,11 +31,22 @@ export function resolvePath(filePath: string, directory?: string): string {
   return resolved;
 }
 
-/** Like resolvePath(), but refuses the directory itself: removing it would take all of Documents or userData. */
-function resolveRemovablePath(filePath: string, directory?: string): string {
+/**
+ * Like resolvePath(), but refuses the home folder, the mapped directories, everything above them and
+ * a disk root. realpath() makes links and, on Windows and macOS, a different letter case comparable.
+ */
+export async function resolveRemovablePath(filePath: string, directory?: string): Promise<string> {
   const resolved = resolvePath(filePath, directory);
-  if (directory && resolved === resolvePath('', directory)) {
-    throw new Error(`The ${directory} directory itself cannot be removed or renamed`);
+  const real = (file: string) => fs.realpath(file).catch(() => file);
+  const target = await real(resolved);
+  const names = new Set(['home' as const, ...Object.values(DIR_MAP)]);
+  const kept = await Promise.all([...names].map((name) => real(path.resolve(app.getPath(name)))));
+  const contains = (file: string) => {
+    const relative = path.relative(target, file);
+    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  };
+  if (path.dirname(target) === target || kept.some(contains)) {
+    throw new Error(`"${resolved}" is or contains a system or app data folder and cannot be removed or renamed`);
   }
   return resolved;
 }
@@ -152,7 +163,7 @@ export class Filesystem {
   }
 
   async rmdir(opts: AnyRecord): Promise<void> {
-    const abs = resolveRemovablePath(opts['path'] as string, opts['directory'] as string | undefined);
+    const abs = await resolveRemovablePath(opts['path'] as string, opts['directory'] as string | undefined);
     const recursive = (opts['recursive'] as boolean | undefined) ?? false;
     try {
       if (recursive) {
@@ -193,7 +204,7 @@ export class Filesystem {
   async rename(opts: AnyRecord): Promise<void> {
     const fromDir = sourceDirectory(opts);
     const toDir   = targetDirectory(opts, fromDir);
-    const from    = resolveRemovablePath(opts['from'] as string, fromDir);
+    const from    = await resolveRemovablePath(opts['from'] as string, fromDir);
     const to      = resolvePath(opts['to']   as string, toDir);
     try { await fs.rename(from, to); } catch (e) { return mapError(e, 'rename'); }
   }
