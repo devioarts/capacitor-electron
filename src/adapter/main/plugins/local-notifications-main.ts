@@ -76,7 +76,14 @@ function fire(n: NotifSchema): void {
     replyPlaceholder: reply?.inputPlaceholder ?? '',
     actions: buttons.map((a) => ({ type: 'button', text: a.title })),
   });
+  let answered = false;
   const performed = (action: Action, inputValue?: string): void => {
+    // Electron 45 on Windows can report one press through both WinRT and its COM activator.
+    // Windows removes the notification after a press, so a second one is never the user's.
+    if (process.platform === 'win32') {
+      if (answered) return;
+      answered = true;
+    }
     if (action.foreground) focusMainWindow();
     emitPluginEvent('LocalNotifications', 'localNotificationActionPerformed', {
       notification: n,

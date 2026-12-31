@@ -369,6 +369,24 @@ describe('registerActionTypes', () => {
     ]);
   });
 
+  it('reports a press once on Windows, where Electron can send it twice', async () => {
+    setPlatform('win32');
+    const first = await showChat();
+    first.emit('reply', { reply: 'Hi' });
+    first.emit('reply', { reply: 'Hi' });
+    // The same id shown again is a new notification with its own press.
+    const second = await showChat();
+    second.emit('action', { actionIndex: 0 });
+    second.emit('action', { actionIndex: 0 });
+    expect((performed() as Array<{ actionId: string }>).map((e) => e.actionId)).toEqual(['reply', 'read']);
+
+    setPlatform('darwin');
+    const mac = await showChat();
+    mac.emit('action', { actionIndex: 0 });
+    mac.emit('action', { actionIndex: 0 });
+    expect(performed()).toHaveLength(4);
+  });
+
   it('leaves the text input action out on Linux', async () => {
     setPlatform('linux');
     const { opts } = await showChat();

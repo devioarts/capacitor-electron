@@ -61,6 +61,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Generated projects now get a `typescript` devDependency in `electron/package.json` (previously missing, causing `tsc: command not found` in scaffolded projects — AUDIT.md N9).
 - Preferences no longer treat a corrupted or unreadable `preferences.json` as empty and overwrite it on the next write. A corrupted file is kept as `preferences.json.corrupt-<timestamp>`; an unreadable one makes the call reject. File location and format are unchanged.
 - `LocalNotifications.schedule()` rejects `schedule.on`, which Electron doesn't support, instead of showing the notification immediately.
+- `localNotificationActionPerformed` no longer fires twice for one button press or reply on Windows.
 - `Preferences.set()` stores numbers and other non-string values as strings; they were lost at the next start.
 - `Device.getId()` no longer replaces the stored id when its file can't be read.
 - `Filesystem.rmdir()` with an empty path no longer deletes the whole mapped directory. An empty path without `directory` is rejected.
