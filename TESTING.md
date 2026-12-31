@@ -1,6 +1,22 @@
 # Feature Testing Tracker
 
-> Version: **0.1.1** | Updated: 2026-06-20
+> Version: **1.0.0 (unreleased)** | Updated: 2026-12-31
+
+## 1.0 status
+
+The tables below were mostly filled in for earlier versions. This is what was checked for 1.0 with `@devioarts/electron` 3f78388.
+
+| Check | macOS (Apple Silicon) | Windows 11 ARM (VM) | Ubuntu 26.04 ARM (VM) |
+|---|---|---|---|
+| Unit, integration and E2E tests | ✅ 273 / 20 / 23 | — | — |
+| Packaged app with SQLite, Preferences, secure storage and files | ✅ Capacitor 8 and 9 ¹ | ✅ | ✅ |
+| Conversion from 0.3 with data | ✅ ¹ | ✅ through the installer | 🧪 |
+| Installer: clean install, reinstall, update, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | 🧪 |
+| Notification buttons and text reply | ✅ | ⚠️ Each press was reported twice; fixed, not checked again on Windows | ✅ buttons (no text reply on Linux) |
+
+¹ Checked at a40b875, before the last changes to `Filesystem` paths, InAppBrowser links and `schedule.on`.
+
+Not tested yet: signed builds, automatic updates, a physical x64 computer.
 
 ## Legend
 
