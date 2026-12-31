@@ -481,7 +481,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `getDeliveredNotifications()` | After notification shown → **getDeliveredNotifications()** → Expected: array contains delivered item | ✅ | ✅ | ✅ | |
 | `removeDeliveredNotifications(id)` | getDeliveredNotifications → pick id → **removeDeliveredNotifications** → Expected: item removed from OS notification centre | ✅ | ✅ | ✅ | |
 | `removeAllDeliveredNotifications()` | After multiple delivered → **removeAllDelivered()** → Expected: notification centre cleared | ✅ | ✅ | ✅ | |
-| `registerActionTypes()` | **registerActionTypes()** → **schedule() - now** with the same action type ID → Expected: buttons **Mark as read** and **Open**, plus a reply field on macOS and Windows; each fires `localNotificationActionPerformed` with its `actionId`, the reply also with `inputValue` | 🧪 | 🧪 | 🧪 | macOS needs a signed build |
+| `registerActionTypes()` | **registerActionTypes()** → **schedule() - now** with the same action type ID → Expected: buttons **Mark as read** and **Open**, plus a reply field on macOS and Windows; each fires `localNotificationActionPerformed` with its `actionId`, the reply also with `inputValue` | ✅ | 🧪 | 🧪 | macOS needs a signed build |
 | Channel APIs (Android only) | `createChannel` / `listChannels` / `deleteChannel` | — | — | — | **Android only** — throws or no-ops on desktop |
 | Exact notification settings (Android only) | `checkExactNotificationSetting` / `changeExactNotificationSetting` | — | — | — | **Android 13+ only** — throws or no-ops on desktop |
 

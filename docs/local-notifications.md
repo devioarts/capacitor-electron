@@ -147,7 +147,7 @@ Pressing a button fires `localNotificationActionPerformed` with that action's `i
 
 - On macOS, Electron also requires the alert style. Add it to `electron-builder.config.ts`: `mac: { extendInfo: { NSUserNotificationAlertStyle: 'alert' } }`. The user can still change the style in System Settings.
 - A notification has one reply field: the first action with `input: true` is used and any others are left out. Its `title` and `inputButtonTitle` are not shown, because Electron does not let apps name that button.
-- Electron's documentation calls buttons and the reply field incompatible on macOS. If an action has to be available everywhere, do not combine it with `input: true`.
+- Buttons and a text reply can be combined on macOS with Electron 45, although Electron's documentation calls them incompatible.
 - `destructive`, `requiresAuthentication` and the `ios*` options have no effect, so dismissing a notification does not fire an event.
 - Registered types are kept in memory. Buttons work while the app is running; pressing one on a notification left over from a previous run does not fire the event.
 
