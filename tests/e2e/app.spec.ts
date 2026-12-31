@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ELECTRON_MAIN = path.join(__dirname, '../../playground/electron/dist/main.cjs');
 const ELECTRON_CWD  = path.join(__dirname, '../../playground');
-const DEV_SERVER_URL = 'http://localhost:5173';
+const DEV_SERVER_URL = process.env['DAE_DEV_URL']!; // set in playwright.config.ts
 
 type CapElectronBridge = {
   invoke: (channel: string, options?: unknown) => Promise<unknown>;

@@ -5,7 +5,8 @@ const config: ElectronConfig = {
   appName: 'CapacitorJS Playground',
 
   dev: {
-    url: 'http://localhost:5173',
+    // E2E tests run their own dev server on another port.
+    url: process.env['DAE_DEV_URL'] ?? 'http://localhost:5173',
     // E2E tests launch the app with NODE_ENV=test.
     openDevTools: process.env['NODE_ENV'] !== 'test',
   },
