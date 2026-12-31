@@ -157,7 +157,8 @@ await InAppBrowser.openInWebView({
 ```
 
 Use Electron permission names such as `media`, `geolocation`, or
-`notifications`. Keep the allowlist narrow; permissions not listed are denied.
+`notifications`. Screen sharing needs `display-capture`; `media` covers only
+camera and microphone. Keep the allowlist narrow; permissions not listed are denied.
 
 ---
 

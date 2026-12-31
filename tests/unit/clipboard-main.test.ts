@@ -39,7 +39,7 @@ describe('Clipboard plugin', () => {
     await write({}, { image: sampleImage });
 
     expect(await read({}, {})).toEqual({ value: sampleImage, type: 'image/png' });
-    expect(electron.clipboard.readText()).toBe('');
+    expect(await electron.clipboard.readText()).toBe('');
   });
 
   it('rejects invalid image data URLs without changing the clipboard', async () => {

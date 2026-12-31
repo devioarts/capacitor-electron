@@ -69,9 +69,10 @@ export const ipcMain = {
 };
 
 export const safeStorage = {
-  isEncryptionAvailable: () => true,
-  encryptString: (s: string) => Buffer.from(s),
-  decryptString: (b: Buffer) => b.toString(),
+  isAsyncEncryptionAvailable: () => Promise.resolve(true),
+  encryptStringAsync: (s: string) => Promise.resolve(Buffer.from(s)),
+  decryptStringAsync: (b: Buffer) =>
+    Promise.resolve({ result: b.toString(), shouldReEncrypt: false }),
 };
 
 export const net = {
@@ -175,6 +176,7 @@ type MockNativeImage = {
   dataUrl: string;
   isEmpty: () => boolean;
   toDataURL: () => string;
+  toPNG: () => Buffer;
   getSize: () => { width: number; height: number };
 };
 
@@ -183,36 +185,45 @@ function makeNativeImage(dataUrl = ''): MockNativeImage {
     dataUrl,
     isEmpty: () => dataUrl === '',
     toDataURL: () => dataUrl,
+    toPNG: () => Buffer.from(dataUrl),
     getSize: () => dataUrl === '' ? { width: 0, height: 0 } : { width: 1, height: 1 },
   };
 }
 
-let clipboardText = '';
-let clipboardImage = makeNativeImage();
+export class ClipboardItem {
+  constructor(private items: Record<string, string | Blob>) {}
+
+  get types(): string[] {
+    return Object.keys(this.items);
+  }
+
+  getType(type: string): Promise<Blob> {
+    return Promise.resolve(new Blob([this.items[type]], { type }));
+  }
+}
+
+let clipboardItems: ClipboardItem[] = [];
 
 export const clipboard = {
-  write: (data: { text?: string; image?: MockNativeImage }) => {
-    clipboardText = data.text ?? '';
-    clipboardImage = data.image ?? makeNativeImage();
+  read: () => Promise.resolve(clipboardItems),
+  write: (items: ClipboardItem[]) => {
+    clipboardItems = items;
+    return Promise.resolve();
   },
-  writeImage: (image: MockNativeImage) => {
-    clipboardImage = image;
+  readText: async () => {
+    const item = clipboardItems.find((i) => i.types.includes('text/plain'));
+    return item ? (await item.getType('text/plain')).text() : '';
   },
-  writeText: (text: string) => {
-    clipboardText = text;
-    clipboardImage = makeNativeImage();
-  },
-  readImage: () => clipboardImage,
-  readText: () => clipboardText,
+  writeText: (text: string) => clipboard.write([new ClipboardItem({ 'text/plain': text })]),
   __reset: () => {
-    clipboardText = '';
-    clipboardImage = makeNativeImage();
+    clipboardItems = [];
   },
 };
 
 export const nativeImage = {
   createEmpty: () => makeNativeImage(),
   createFromPath: (_path: string) => makeNativeImage('mock:path'),
+  createFromBuffer: (buffer: Buffer) => makeNativeImage(buffer.toString()),
   createFromDataURL: (dataUrl: string) => (
     typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')
       ? makeNativeImage(dataUrl)

@@ -1,5 +1,5 @@
 // Electron implementation of @capacitor/clipboard
-import { clipboard, nativeImage } from 'electron';
+import { clipboard, ClipboardItem, nativeImage } from 'electron';
 import { registerPlugin, type AnyRecord } from '../capacitor-plugin-ipc.js';
 
 /**
@@ -18,20 +18,25 @@ class Clipboard {
     if (image) {
       const img = nativeImage.createFromDataURL(image);
       if (img.isEmpty()) throw new Error('Clipboard image must be a valid data URL');
-      clipboard.write({ image: img });
+      const png = new Blob([new Uint8Array(img.toPNG())], { type: 'image/png' });
+      await clipboard.write([new ClipboardItem({ 'image/png': png })]);
       return;
     }
 
-    clipboard.writeText(url ?? str ?? '');
+    await clipboard.writeText(url ?? str ?? '');
   }
 
   async read(): Promise<{ value: string; type: string }> {
-    const image = clipboard.readImage();
-    if (!image.isEmpty()) {
-      return { value: image.toDataURL(), type: 'image/png' };
+    const items = await clipboard.read();
+    for (const type of ['image/png', 'image/jpeg'] as const) {
+      const item = items.find((i) => i.types.includes(type));
+      if (!item) continue;
+      const blob = await item.getType(type);
+      const image = nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer()));
+      if (!image.isEmpty()) return { value: image.toDataURL(), type: 'image/png' };
     }
 
-    return { value: clipboard.readText(), type: 'text/plain' };
+    return { value: await clipboard.readText(), type: 'text/plain' };
   }
 }
 

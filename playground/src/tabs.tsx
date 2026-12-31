@@ -113,8 +113,8 @@ const captureOs: SupportStatus[] = [
 
 const badgeOs: SupportStatus[] = [
 	{ name: "macOS", note: "Dock badge is supported." },
-	{ name: "Windows", level: "partial", note: "Taskbar badge support depends on Windows/app identity." },
-	{ name: "Linux", level: "partial", note: "Badge support depends on desktop environment." },
+	{ name: "Windows", level: "unsupported", note: "setBadgeCount() has no effect on Windows." },
+	{ name: "Linux", level: "unsupported", note: "Electron 44 removed the Unity launcher support badges relied on." },
 ];
 
 const privacyOs: SupportStatus[] = [

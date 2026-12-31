@@ -10,7 +10,7 @@ Capacitor platform plugin that adds Electron support to any Capacitor app. Provi
 
 - Node.js ≥ 24
 - Capacitor ≥ 8
-- Electron ≥ 43
+- Electron ≥ 45
 
 ## Installation
 

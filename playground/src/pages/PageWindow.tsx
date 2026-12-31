@@ -100,7 +100,7 @@ export const PageWindow: React.FC = () => {
       <section className="space-y-2">
         <p className="text-sm font-semibold text-slate-700">Badge count</p>
         <p className="text-xs text-slate-500">
-          Sets the badge number on the Dock icon (macOS) or taskbar where supported. Use 0 to clear the badge.
+          Sets the badge number on the Dock icon (macOS only). Use 0 to clear the badge.
         </p>
         <Label label="Count">
           <Input
