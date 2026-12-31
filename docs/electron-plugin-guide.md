@@ -10,14 +10,14 @@ An Electron plugin lives in two places:
 
 | File | Purpose |
 |---|---|
-| `electron/src/user/plugins-main-user.ts` | Main process — registers IPC handlers |
-| `electron/src/user/plugins-preload-user.ts` | Preload — declares which methods and events the plugin exposes |
+| `electron/plugins/user/main.ts` | Main process — registers IPC handlers |
+| `electron/plugins/user/preload.ts` | Preload — declares which methods and events the plugin exposes |
 
 ---
 
 ## Registering methods
 
-### 1. Declare the plugin in `plugins-preload-user.ts`
+### 1. Declare the plugin in `plugins/user/preload.ts`
 
 ```typescript
 export const pluginsUser = {
@@ -27,7 +27,7 @@ export const pluginsUser = {
 } satisfies Record<string, { methods: readonly string[]; events?: readonly string[] }>;
 ```
 
-### 2. Implement handlers in `plugins-main-user.ts`
+### 2. Implement handlers in `plugins/user/main.ts`
 
 ```typescript
 import { registerPlugin, type AnyRecord } from '../system/shared/functions';
@@ -87,7 +87,7 @@ like `window.Electron.*`: use `try/catch` or `.catch()` rather than checking for
 
 Events flow from the **main process → renderer**. Use them for hardware callbacks, file-system watches, timers, or anything else that originates outside a direct renderer call.
 
-### 1. Declare events in `plugins-preload-user.ts`
+### 1. Declare events in `plugins/user/preload.ts`
 
 ```typescript
 export const pluginsUser = {
@@ -100,7 +100,7 @@ export const pluginsUser = {
 
 This causes the preload to expose `addListener`, `removeListener`, and `removeAllListeners` on the plugin bridge automatically.
 
-### 2. Emit events from `plugins-main-user.ts`
+### 2. Emit events from `plugins/user/main.ts`
 
 ```typescript
 import { registerPlugin, emitPluginEvent, type AnyRecord } from '../system/shared/functions';

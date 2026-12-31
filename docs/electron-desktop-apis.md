@@ -236,7 +236,7 @@ await window.Electron.showContextMenu({ data: { rowId: '42' } });
 const off = window.Electron.onMenuAction(({ source, action, data }) => console.log(source, action, data));
 ```
 
-The menu templates stay in user-owned files under `electron/src/user/menu/`. Renderer code can request the configured context menu and listen for actions from app, context, Dock, and tray menus.
+The menu templates stay in user-owned files under `electron/user/menu/`. Renderer code can request the configured context menu and listen for actions from app, context, Dock, and tray menus.
 
 ## Power and displays
 

@@ -127,7 +127,7 @@ export function generateElectronMainAuto(plugins: PluginEntry[]): string {
   parts.push(
     '',
     "import { app } from 'electron';",
-    "import { registerPlugin, AnyRecord } from '../shared/functions';",
+    "import { registerPlugin, type AnyRecord } from '@devioarts/capacitor-electron/main';",
   );
 
   for (const { packageName, pluginClass } of autoPlugins) {

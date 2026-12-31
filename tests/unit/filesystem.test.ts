@@ -25,11 +25,11 @@ vi.mock('electron', () => ({
 const tmpDir = realFs.mkdtempSync(path.join(os.tmpdir(), 'cap-fs-test-'));
 
 let resolvePath: (filePath: string, directory?: string) => string;
-let Filesystem: new () => InstanceType<typeof import('../../src/template-electron/src/system/static/capacitor-api/filesystem-main.js')['Filesystem']>;
+let Filesystem: new () => InstanceType<typeof import('../../src/adapter/main/plugins/filesystem-main.js')['Filesystem']>;
 
 beforeAll(async () => {
   mockGetPath.mockImplementation(() => tmpDir);
-  const mod = await import('../../src/template-electron/src/system/static/capacitor-api/filesystem-main.js');
+  const mod = await import('../../src/adapter/main/plugins/filesystem-main.js');
   resolvePath = mod.resolvePath;
   Filesystem  = mod.Filesystem;
 });

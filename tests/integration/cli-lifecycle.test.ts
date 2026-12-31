@@ -24,10 +24,9 @@ afterEach(() => {
 function tempProject(): string {
   const root = mkdtempSync(join(tmpdir(), 'cap-electron-cli-'));
   tempDirs.push(root);
-  mkdirSync(join(root, 'electron', 'src', 'system', 'generated'), { recursive: true });
+  mkdirSync(join(root, 'electron', 'capacitor-plugins', 'generated'), { recursive: true });
   mkdirSync(join(root, 'src'), { recursive: true });
   mkdirSync(join(root, 'www', 'assets'), { recursive: true });
-  mkdirSync(join(root, 'assets'), { recursive: true });
 
   writeJson(join(root, 'package.json'), {
     name: 'root-app',
@@ -56,9 +55,6 @@ function tempProject(): string {
   writeFileSync(join(root, 'src', 'vite-env.d.ts'), '/// <reference types="vite/client" />\n');
   writeFileSync(join(root, 'www', 'index.html'), '<html><body class="app"><main>web app</main></body></html>\n');
   writeFileSync(join(root, 'www', 'assets', 'app.txt'), 'asset copied by cap-electron copy\n');
-  writeFileSync(join(root, 'assets', 'icon.png'), 'icon');
-  writeFileSync(join(root, 'assets', 'tray.png'), 'tray');
-  writeFileSync(join(root, 'assets', 'splash.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 
   return root;
 }
@@ -97,14 +93,10 @@ function capacitorConfig(): Record<string, unknown> {
     appId: 'com.example.desktop',
     appName: 'Example Desktop',
     webDir: 'www',
+    // Electron's own settings (browserWindow, ui, security, ...) live in
+    // electron.config.ts now, not here — only other plugins' declared
+    // configSections still round-trip through capacitor.config.json.
     plugins: {
-      Electron: {
-        browserWindow: { width: 900, height: 700, icon: '/assets/icon.png' },
-        ui: {
-          trayMenu: { enabled: true, icon: '/assets/tray.png' },
-          splashScreen: { image: '/assets/splash.svg', width: 320, height: 180 },
-        },
-      },
       ExampleDesktopPlugin: { enabled: true, mode: 'test' },
     },
   };
@@ -196,8 +188,8 @@ describe('cap-electron CLI lifecycle', () => {
       CAPACITOR_CONFIG: JSON.stringify(capacitorConfig()),
     });
 
-    const preloadAuto = readFileSync(join(root, 'electron', 'src', 'system', 'generated', 'plugins-preload-auto.ts'), 'utf-8');
-    const mainAuto = readFileSync(join(root, 'electron', 'src', 'system', 'generated', 'plugins-main-auto.ts'), 'utf-8');
+    const preloadAuto = readFileSync(join(root, 'electron', 'capacitor-plugins', 'generated', 'preload.ts'), 'utf-8');
+    const mainAuto = readFileSync(join(root, 'electron', 'capacitor-plugins', 'generated', 'main.ts'), 'utf-8');
     const rootIndex = readFileSync(join(root, 'index.html'), 'utf-8');
     const viteEnv = readFileSync(join(root, 'src', 'vite-env.d.ts'), 'utf-8');
     const electronConfig = readJson(join(root, 'electron', 'capacitor.config.json'));
@@ -208,23 +200,13 @@ describe('cap-electron CLI lifecycle', () => {
     expect(mainAuto).toContain('import { ExampleDesktopPlugin } from "@example/desktop-plugin/electron";');
     expect(mainAuto).toContain('registerPlugin("ExampleDesktopPlugin"');
     expect(countOccurrences(rootIndex, '<script src="/electron-init.js"></script>')).toBe(1);
-    expect(viteEnv.startsWith('/// <reference types="@devioarts/capacitor-electron/globals" />\n')).toBe(true);
+    expect(viteEnv.startsWith('/// <reference types="@devioarts/electron" />\n')).toBe(true);
     expect(existsSync(join(root, 'public', 'electron-init.js'))).toBe(true);
-    expect(existsSync(join(root, 'electron', 'assets', 'icon.png'))).toBe(true);
-    expect(existsSync(join(root, 'electron', 'assets', 'tray.png'))).toBe(true);
-    expect(existsSync(join(root, 'electron', 'assets', 'splash.svg'))).toBe(true);
     expect(electronConfig).toMatchObject({
       appId: 'com.example.desktop',
       appName: 'Example Desktop',
       webDir: 'www',
       plugins: {
-        Electron: {
-          browserWindow: { icon: 'icon.png' },
-          ui: {
-            trayMenu: { icon: 'tray.png' },
-            splashScreen: { image: 'splash.svg' },
-          },
-        },
         ExampleDesktopPlugin: { enabled: true, mode: 'test' },
       },
     });
@@ -234,7 +216,7 @@ describe('cap-electron CLI lifecycle', () => {
     });
 
     expect(countOccurrences(readFileSync(join(root, 'index.html'), 'utf-8'), '<script src="/electron-init.js"></script>')).toBe(1);
-    expect(countOccurrences(readFileSync(join(root, 'src', 'vite-env.d.ts'), 'utf-8'), '@devioarts/capacitor-electron/globals')).toBe(1);
+    expect(countOccurrences(readFileSync(join(root, 'src', 'vite-env.d.ts'), 'utf-8'), '@devioarts/electron')).toBe(1);
   });
 
   it('sync --all composes copy, update, and package metadata synchronization', () => {

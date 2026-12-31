@@ -1,0 +1,42 @@
+{
+  "name": "__APP_NAME__",
+  "productName": "__APP_NAME__",
+  "version": "0.0.1",
+  "description": "Electron desktop application",
+  "author": {
+    "name": "App Maintainer",
+    "email": "maintainer@example.com"
+  },
+  "homepage": "https://example.com",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://example.com/repository.git"
+  },
+  "bugs": {
+    "url": "https://example.com/issues"
+  },
+  "desktopName": "__APP_NAME__",
+  "type": "commonjs",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build:main": "esbuild main.ts --bundle --platform=node --external:electron --external:electron-updater --sourcemap --outfile=dist/main.cjs",
+    "build:preload": "esbuild preload.ts --bundle --platform=node --external:electron --sourcemap --outfile=dist/preload.cjs",
+    "build": "npm run build:main && npm run build:preload",
+    "watch": "concurrently \"npm run build:main -- --watch\" \"npm run build:preload -- --watch\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@devioarts/electron": "^0.1.0",
+    "@devioarts/capacitor-electron": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "concurrently": "^10.0.0",
+    "esbuild": "^0.28.0",
+    "electron": "43.0.0",
+    "electron-builder": "^26.0.0",
+    "wait-on": "^9.0.0",
+    "typescript": "^5.8.0"
+  }
+}

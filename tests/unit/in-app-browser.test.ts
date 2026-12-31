@@ -73,7 +73,7 @@ import {
   openElectronWebView,
   sanitizeWindowOptions,
   extraHeaders,
-} from '../../src/template-electron/src/system/static/capacitor-api/in-app-browser-main.js';
+} from '../../src/adapter/main/plugins/in-app-browser-main.js';
 
 // ── parseWebUrl ───────────────────────────────────────────────────────────────
 

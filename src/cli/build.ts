@@ -1,11 +1,17 @@
 #!/usr/bin/env node
-// cap-electron build [mac|win|linux] — compile Electron sources + package with electron-builder
+// cap-electron build [mac|win|linux] — packages the app for distribution.
+// Delegates to `dae build` (@devioarts/electron): it bundles electron/main.ts +
+// electron/preload.ts to <capacitorRoot>/dist-electron/*.cjs and packages with
+// electron-builder using <capacitorRoot>/electron-builder.config.ts (scaffolded
+// by `cap-electron add`/`upgrade --all`). electron-builder and its CLI resolve
+// from the Capacitor project root now, not electron/ — see that config file's
+// header comment for what needs to be installed there.
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
-import { createRequire } from 'module';
-import { execFileSync, execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import { findDaeCli } from './dae-resolve.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const marker = `${path.sep}node_modules${path.sep}`;
@@ -24,58 +30,27 @@ if (!fs.existsSync(path.join(electronDir, 'package.json'))) {
   process.exit(1);
 }
 
-const PLATFORM_FLAGS: Record<string, string[]> = {
-  mac:   ['--mac', '--x64', '--arm64'],
-  win:   ['--win', '--x64', '--arm64'],
-  linux: ['--linux', '--x64', '--arm64'],
-};
-
-const AUTO_PLATFORM: Partial<Record<string, string>> = {
-  darwin: 'mac',
-  win32:  'win',
-  linux:  'linux',
-};
+if (!fs.existsSync(path.join(capacitorRoot, 'electron-builder.config.ts'))) {
+  console.warn('[cap-electron] electron-builder.config.ts not found in the project root — run: npx cap-electron upgrade --all');
+}
 
 const platformArg = process.argv[2];
-const platform = platformArg ?? AUTO_PLATFORM[process.platform];
 
-if (!platform || !PLATFORM_FLAGS[platform]) {
-  console.error(`[cap-electron] Unknown platform: "${platformArg ?? process.platform}"`);
-  console.error('Usage: npx cap-electron build [mac|win|linux]');
+const daeCli = findDaeCli(electronDir);
+if (!daeCli) {
+  console.error('[cap-electron] @devioarts/electron not found — run npm install in electron/');
   process.exit(1);
 }
 
-const flags = PLATFORM_FLAGS[platform];
-
-const appDir = path.join(electronDir, 'app');
-if (!fs.existsSync(appDir)) {
-  console.warn('[cap-electron] electron/app/ not found — run: npx cap-electron copy first (packaging may fail).');
-}
-
-let electronBuilderCli: string;
+console.log('[cap-electron] Building (dae build)...');
 try {
-  const electronRequire = createRequire(path.join(electronDir, 'package.json'));
-  electronBuilderCli = electronRequire.resolve('electron-builder/cli.js');
+  execFileSync(process.execPath, [daeCli, 'build', ...(platformArg ? [platformArg] : [])], {
+    cwd: capacitorRoot,
+    stdio: 'inherit',
+    env: { ...process.env, DAE_PROJECT_ROOT: capacitorRoot },
+  });
 } catch {
-  console.error('[cap-electron] electron-builder not found — run npm install in electron/');
-  process.exit(1);
-}
-
-console.log('[cap-electron] Compiling Electron sources...');
-try {
-  execSync('npm run build', { cwd: electronDir, stdio: 'inherit' });
-} catch {
-  console.error('[cap-electron] Electron source compilation failed.');
-  process.exit(1);
-}
-
-console.log(`[cap-electron] Packaging (${platform})...`);
-try {
-  // Run the JS entrypoint through Node instead of the .bin shim: this avoids
-  // shell parsing and works cross-platform, including Windows .cmd shims.
-  execFileSync(process.execPath, [electronBuilderCli, ...flags], { cwd: electronDir, stdio: 'inherit' });
-} catch {
-  console.error('[cap-electron] electron-builder packaging failed.');
+  console.error('[cap-electron] dae build failed — see output above.');
   process.exit(1);
 }
 

@@ -17,7 +17,7 @@ let electron: MockElectron;
 
 async function loadClipboardHandlers(): Promise<{ write: PluginHandler; read: PluginHandler }> {
   electron = await import('electron') as unknown as MockElectron;
-  await import('../../src/template-electron/src/system/static/capacitor-api/clipboard-main.js');
+  await import('../../src/adapter/main/plugins/clipboard-main.js');
   const handlers = electron.ipcMain.__handlers;
   const write = handlers.get('Clipboard-write');
   const read = handlers.get('Clipboard-read');

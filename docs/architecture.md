@@ -6,14 +6,19 @@ This document describes how `@devioarts/capacitor-electron` is structured — wh
 
 ## Overview
 
-The package is a **Capacitor community platform** — it plugs into Capacitor's multi-platform model and adds Electron as a supported target. It ships four artifacts:
+The package is a **Capacitor community platform** — it plugs into Capacitor's multi-platform model and adds Electron as a supported target. As of 1.0.0 it is a **thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron)**, a standalone Electron toolkit package with no Capacitor dependency: `@devioarts/electron` owns every generic Electron desktop capability (tray, menu, shortcuts, CSP, deep-links, custom protocol serving, updater, window-state, secure-storage, power-monitor, downloads, print, managed windows, and more) via `createElectronApp()`/`createElectronBridge()`, **and its own configuration** (`electron.config.ts`, `electron-builder.config.ts`, `dae build`/`dae sync`); this package adds only the Capacitor-specific layer on top: the 16 `@capacitor/*` plugin shims, the `window._CapElectron`/`window.CapacitorCustomPlatform` bridge Capacitor's own runtime expects, `capacitor.config.ts` → `electron/capacitor.config.json` translation (identity fields only), and third-party Capacitor-plugin auto-discovery.
+
+`electron/main.ts` and `electron/preload.ts` are sourced **unmodified** from the installed `@devioarts/electron` package's own template — the same file a plain `@devioarts/electron` project gets, calling `createElectronApp()`/`createElectronBridge()` directly. `cap-electron add`/`upgrade` then injects a few extra lines at stable `// @devioarts/capacitor-electron:*` marker comments that template ships (imports, `setCapacitorRuntimeConfig`/`bootstrapAppIdentity` calls, the `resolveAppProtocolFile` option, the Capacitor preload bridge) — see `src/cli/main-preload-inject.ts`. There is no single wrapper function that hides `createElectronApp()` from the template, and this package no longer ships its own copy of these two files.
+
+It ships these artifacts:
 
 | Part | Location in package | Purpose |
 |---|---|---|
-| **CLI** (`cap-electron`) | `dist/cli/` | Scaffolds the `electron/` folder, syncs plugins, copies assets, runs dev mode |
-| **Template** | `template-electron.tar.gz` | The `electron/` folder extracted into the user's project by `cap-electron add` |
-| **Shared types** | `dist/shared/types.js` | TypeScript interfaces for `ElectronConfig`, `ElectronBridge`, `PluginSettings` — imported by user projects and plugin authors |
-| **Ambient globals** | `dist/shared/globals.d.ts` | Script-mode `.d.ts` that augments `window.Electron` globally — referenced via `/// <reference types="@devioarts/capacitor-electron/globals" />`, injected automatically by `cap-electron sync` |
+| **CLI** (`cap-electron`) | `dist/cli/` | Scaffolds `electron/capacitor-plugins/`, sources `electron/main.ts`/`preload.ts` (with Capacitor's marker-based injections applied), `electron/user/`, `electron/plugins/`, `electron.config.ts`, `electron-builder.config.ts` from the installed `@devioarts/electron` package, syncs plugins, copies assets, delegates dev/build to `dae run`/`dae build` where applicable |
+| **Adapter — main** | `./main` export (`dist/adapter/main/`) | `bootstrapAppIdentity()`, `setCapacitorRuntimeConfig()`/`getCapacitorRuntimeConfig()`, `createCapacitorProtocolFileResolver()`, the Capacitor plugin-IPC helpers, and (as a side effect of importing this module) registration of the 16 built-in `@capacitor/*` plugin shims |
+| **Adapter — preload** | `./preload` export (`dist/adapter/preload/`) | `createCapacitorPreloadBridge()` — wires `window._CapElectron` and `window.CapacitorCustomPlatform` (not `window.Electron` — that's `@devioarts/electron/preload`'s own `createElectronBridge()`, called directly by the template) |
+| **Template** | `templates/electron/`, `templates/electron/capacitor-plugins/` | Only `electron-init.js`, `package.json`, and the Capacitor plugin auto-discovery extension points (`capacitor-plugins/generated/`, `capacitor-plugins/user/`). Everything else — `main.ts`, `preload.ts` (sourced + injected, see `src/cli/main-preload-inject.ts`), `user/`, `plugins/`, `electron.config.ts`, `electron-builder.config.ts` — is sourced from the installed `@devioarts/electron` package at `cap-electron add`/`upgrade`/`upgrade --all` time — see [Config flow](#config-flow) |
+| **Shared types** | `dist/shared/types.js` | The third-party Capacitor plugin auto-discovery contract (`PluginSettings`) plus declaration-merging augmentations (`capacitorPlugins`, `app.protocol.capacitorFileAccess`) added to `@devioarts/electron`'s own `ElectronConfig`/`ElectronAppProtocolConfig` types. `window.Electron.*` bridge types and `electron.config.ts`'s own `ElectronConfig` type come from `@devioarts/electron` itself. |
 
 ---
 
@@ -35,21 +40,35 @@ capacitor-electron/
 │   │   ├── upgrade.ts    ← cap-electron upgrade / restore
 │   │   └── scripts.ts    ← cap-electron scripts
 │   ├── shared/
-│   │   └── types.ts      ← exported TypeScript interfaces
-│   ├── template-electron/    ← packed as template-electron.tar.gz
-│   │   ├── main.ts           ← Electron main-process entry point
-│   │   ├── preload.ts        ← Electron preload entry point
-│   │   ├── electron-builder.js
-│   │   ├── package.json      ← template (tokens replaced on `cap-electron add`)
-│   │   └── src/
-│   │       ├── index.ts      ← re-exports everything, boots system modules
-│   │       ├── system/
-│   │       │   ├── static/   ← built-in system implementations
-│   │       │   └── generated/← auto-generated by cap-electron sync (do not edit)
-│   │       └── user/         ← user-editable files (never overwritten by sync)
+│   │   └── types.ts      ← exported TypeScript interfaces (config-authoring + plugin-settings only)
+│   ├── adapter/
+│   │   ├── main/
+│   │   │   ├── index.ts              ← re-exports below + side-effect imports the 16 plugin shims
+│   │   │   ├── app-identity.ts       ← bootstrapAppIdentity(config) — userData path from config.appName, app version from electron/package.json
+│   │   │   ├── runtime-config.ts     ← setCapacitorRuntimeConfig()/getCapacitorRuntimeConfig() — module-level singleton, populated once by electron/main.ts from its own electron.config.ts import
+│   │   │   ├── capacitor-protocol.ts ← Capacitor convertFileSrc() file-route mapping
+│   │   │   ├── capacitor-plugin-ipc.ts ← Capacitor-flavored registerPlugin()/emitPluginEvent()
+│   │   │   ├── types.ts              ← declaration-merging augmentations onto @devioarts/electron's own ElectronConfig
+│   │   │   └── plugins/              ← the 16 @capacitor/* plugin shims
+│   │   └── preload/
+│   │       └── index.ts              ← createCapacitorPreloadBridge()
 │   └── template-plugin/      ← starter template for plugin authors
+├── templates/
+│   ├── electron/                    ← copied as-is by `cap-electron add` (fs.cpSync, not tar) —
+│   │   ├── electron-init.js          ← renderer-side window.Capacitor bootstrap
+│   │   ├── package.json              ← template (tokens replaced on `cap-electron add`)
+│   │   └── capacitor-plugins/        ← Capacitor plugin auto-discovery — NOT the same as
+│   │       ├── generated/            ← @devioarts/electron's own electron/plugins/ (different
+│   │       │   └── main.ts, preload.ts   plugin system, different data shape); renamed to
+│   │       └── user/                 ← avoid colliding with it once both are scaffolded
+│   │           └── main.ts, preload.ts
+│   └── (main.ts/preload.ts are no longer templated here — sourced unmodified from
+│        the installed @devioarts/electron package's own templates/electron/ and
+│        injected via src/cli/main-preload-inject.ts. electron/user/, electron/plugins/,
+│        electron.config.ts, electron-builder.config.ts, tsconfig.electron.json are also
+│        sourced directly from that package, unmodified.)
 └── scripts/
-    └── build.ts          ← build script: esbuild + tsc + tar
+    └── build.ts          ← build script: tsc + esbuild (CJS variants + CLI bundling)
 ```
 
 ---
@@ -99,8 +118,8 @@ thrown `Error`.
 
 | Generated file | What it does |
 |---|---|
-| `src/system/generated/plugins-preload-auto.ts` | Declares which methods and events the plugin exposes — used by the preload IPC bridge |
-| `src/system/generated/plugins-main-auto.ts` | Calls `registerPlugin()` for each discovered plugin in the main process |
+| `plugins/generated/preload.ts` | Declares which methods and events the plugin exposes — used by the preload IPC bridge |
+| `plugins/generated/main.ts` | Calls `registerPlugin()` for each discovered plugin in the main process |
 
 Plugin descriptors provide data, not raw code. The generator validates plugin class,
 method, event, and config-section names, imports `{ pluginClass }` from
@@ -111,8 +130,8 @@ Legacy `imports` and `beforeRegister` descriptor fields are ignored.
 
 Users can also register plugins without `cap-electron sync` by editing the `user/` files directly. These files are never overwritten:
 
-- `src/user/plugins-preload-user.ts` — preload side
-- `src/user/plugins-main-user.ts` — main-process side
+- `plugins/user/preload.ts` — preload side
+- `plugins/user/main.ts` — main-process side
 
 ### Event lifecycle (`onAdd` / `onRemove`)
 
@@ -144,40 +163,55 @@ A main-process change (`main.cjs`) requires a full Electron process restart — 
 
 ## Build pipeline
 
-The package build (`scripts/build.ts`) uses esbuild for speed and tsc for type declarations:
+The package build (`scripts/build.ts`) uses `tsc` for the library code (mirroring `@devioarts/electron`'s own build) and esbuild only where `tsc` can't help — CJS variants and CLI bundling:
 
 ```
-src/shared/types.ts     ──tsc→    dist/shared/types.d.ts
-                        ──esbuild→ dist/shared/types.js  (ESM)
-                        ──esbuild→ dist/shared/types.cjs (CJS)
-
-src/template-electron/src/system/shared/bridge-types.ts
-                       ──generate→ dist/shared/globals.d.ts  (ambient, no JS counterpart)
+src/shared/**/*.ts        ──tsc→     dist/shared/**/*.js + *.d.ts   (ESM)
+src/adapter/**/*.ts       ──tsc→     dist/adapter/**/*.js + *.d.ts  (ESM)
+                           ──esbuild→ dist/shared/types.cjs, dist/shared/plugin-settings.cjs
 
 src/cli/*.ts  ──esbuild bundled→ dist/cli/*.js  (Node ESM, externals: all node_modules)
 
-src/template-electron/  ──tar→  template-electron.tar.gz
+templates/  (not copied anywhere — published as-is via package.json's `files` field)
 ```
 
-The template itself uses esbuild directly (not tsc) for the Electron build — see `electron/package.json` scripts. The template targets CommonJS because Electron's main process requires CJS modules loaded via `require()` at startup.
+`src/adapter` is compiled with `tsc` (not esbuild `bundle: false`) specifically because `adapter/main/index.ts` side-effect-imports all 16 Capacitor plugin shims — an unbundled esbuild entry-point build would silently drop those files.
+
+The template itself uses esbuild directly (not tsc) for the Electron build — see `electron/package.json` scripts. The template targets CommonJS because Electron's main process requires CJS modules loaded via `require()` at startup; this also means `@devioarts/electron` and `@devioarts/capacitor-electron` get inlined into the project's own `dist/main.cjs`/`dist/preload.cjs` at build time, not left as external `node_modules` requires.
 
 ---
 
 ## Config flow
 
+Two independent config files, two independent flows:
+
 ```
-capacitor.config.ts / .json   (project root)
+capacitor.config.ts   (project root — appId, appName, webDir, other plugins' configSections)
          │
          ▼
   cap-electron sync
          │
-         ├─ writes → electron/capacitor.config.json  (used by main.ts at runtime)
-         └─ writes → electron/src/system/generated/  (IPC bridge code)
+         ├─ writes → electron/capacitor.config.json   (appId/appName/webDir + config
+         │                                              sections only — read at CLI time
+         │                                              by cap-electron copy/run, not by
+         │                                              electron/main.ts itself)
+         ├─ writes → electron/capacitor-plugins/generated/   (Capacitor plugin IPC bridge code)
+         └─ runs   → dae sync   (regenerates electron/plugins/generated/ for
+                                  @devioarts/electron-native third-party plugins)
+
+electron.config.ts   (project root — Electron's own settings: dev, app, browserWindow, ui, ...)
+         │
+         ▼
+  imported directly by electron/main.ts, bundled in by esbuild at `cap-electron run`/
+  `dae build` time — no generated intermediate file, no CLI-time parsing needed for
+  electron/main.ts's own runtime use. cap-electron run's dev-server-URL lookup and
+  dae build's electron-builder appId/productName overrides are the only CLI-time
+  reads of this file, both via the same esbuild-transpile+dynamic-import technique
+  dae's own tooling uses (there's no other way to read a .ts file from a plain
+  Node CLI without a TypeScript runtime).
 ```
 
-`main.ts` reads `capacitor.config.json` at startup via `loadConfig()`. The Capacitor CLI sets the `CAPACITOR_CONFIG` environment variable when running hooks, which `cap-electron sync` reads preferentially over the file — this allows the CLI to handle `.ts` config files without needing a TypeScript runtime.
-
-When `CAPACITOR_CONFIG` is not provided, `cap-electron sync` loads `capacitor.config.ts` / `.js` / `.json` through Capacitor CLI's own config loader and reads `app.extConfig`. This keeps Electron sync behaviour aligned with Capacitor itself and supports normal TypeScript config patterns such as `defineConfig`, variables, spreads, and environment-derived values.
+The Capacitor CLI sets the `CAPACITOR_CONFIG` environment variable when running hooks, which `cap-electron sync` reads preferentially over re-parsing `capacitor.config.ts` from disk. When `CAPACITOR_CONFIG` is not provided, `cap-electron sync` loads `capacitor.config.ts` / `.js` / `.json` through Capacitor CLI's own config loader and reads `app.extConfig`. This keeps Electron sync behaviour aligned with Capacitor itself and supports normal TypeScript config patterns such as `defineConfig`, variables, spreads, and environment-derived values.
 
 ---
 

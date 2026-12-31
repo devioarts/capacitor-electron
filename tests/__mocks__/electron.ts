@@ -1,5 +1,5 @@
 // Lightweight Electron mock for Vitest — provides the symbols imported by
-// template-electron source files so they can run in a plain Node environment.
+// src/adapter source files so they can run in a plain Node environment.
 
 export const app = {
   isPackaged: false,

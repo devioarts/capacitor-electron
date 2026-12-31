@@ -4,6 +4,8 @@ Capacitor platform plugin that adds Electron support to any Capacitor app. Provi
 
 > **Early-stage project.** The API and behavior may change between releases. Use with caution in production environments. Bug reports, feature requests, and any other feedback are very welcome — please [open an issue](https://github.com/devioarts/capacitor-electron/issues).
 
+> **1.0.0 is a breaking rearchitecture.** This package is now a thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron), which owns every generic Electron desktop capability (tray, menu, shortcuts, CSP, deep-links, protocol serving, updater, secure-storage, and more). `window.Electron.*` is built by `@devioarts/electron` and its shape is not guaranteed to match pre-1.0 releases — see [CHANGELOG.md](CHANGELOG.md) and [docs/architecture.md](docs/architecture.md) before upgrading.
+
 ## Requirements
 
 - Node.js ≥ 24
@@ -85,15 +87,15 @@ Starts your Vite dev server (if not already running), builds the Electron app, a
 | `npx cap-electron add` | Add Electron to the project — installs the template, then runs `update` and `copy` |
 | `npx cap-electron scripts` | Add `electron:sync`, `electron:copy`, and `electron:open` helper scripts to root `package.json` |
 | `npx cap-electron copy` | Copy the configured web build output (`webDir`) to `electron/app/` |
-| `npx cap-electron update` | Regenerate Electron plugin bridges, inject global types, and write `electron/capacitor.config.json` |
+| `npx cap-electron update` | Regenerate Capacitor plugin bridges, inject global types, write `electron/capacitor.config.json` (appId/appName/webDir + other plugins' config sections only), and run `dae sync` for `@devioarts/electron`-native plugins |
 | `npx cap-electron sync` | Run `copy`, then `update`; if `copy` fails, `update` still runs |
 | `npx cap-electron run` | Launch dev mode — starts the web dev server when needed, builds/watches Electron, and hot-reloads |
 | `npx cap-electron open` | Alias for `run` |
-| `npx cap-electron build [mac\|win\|linux]` | Compile Electron sources and package with electron-builder. Defaults to the current OS when no platform is passed |
+| `npx cap-electron build [mac\|win\|linux]` | Delegates to `dae build` (`@devioarts/electron`'s own CLI) — bundles `electron/main.ts`+`preload.ts` and packages with `electron-builder` using the project-root `electron-builder.config.ts`. Defaults to the current OS when no platform is passed |
 | `npx cap-electron kill` | Kill Electron/Node processes tied to this project |
 | `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; user files are not overwritten |
 | `npx cap-electron restore` | Alias for `upgrade` |
-| `npx cap-electron upgrade --all` | Also update `electron-builder.js`, `tsconfig.json`, and merge template `package.json` dependencies/scripts |
+| `npx cap-electron upgrade --all` | Also refresh `electron.config.ts`, `electron-builder.config.ts`, `tsconfig.electron.json` (all re-sourced from `@devioarts/electron`), and merge template `package.json` dependencies/scripts |
 
 `cap-electron kill` is a development cleanup helper. On Unix-like systems it
 uses `pgrep -f <project-root>` and sends `SIGTERM` to matching processes. On
@@ -107,240 +109,101 @@ long-lived tools are running against the same project.
 
 ## Configuration
 
-Electron configuration lives in the standard Capacitor plugin section:
+**Capacitor config** (`capacitor.config.ts`) stays minimal — just what every
+platform shares:
 
 ```typescript
 import { CapacitorConfig } from '@capacitor/cli';
-import type { ElectronConfig } from '@devioarts/capacitor-electron';
 
 const config: CapacitorConfig = {
   appId: 'com.example.app',
   appName: 'MyApp',
   webDir: 'dist',
-  plugins: {
-    Electron: {
-      dev: {
-        url: 'http://localhost:5173',
-        openDevTools: true,
-      },
-      app: {
-        serveMode: 'protocol',
-        protocol: {
-          scheme: 'capacitor-electron',
-          hostname: 'localhost',
-          handler: 'buffer',
-          capacitorFileAccess: 'passive',
-        },
-        singleInstance: true,
-        persistWindowState: true,
-        security: {
-          secureStorageKeys: 'plain',
-        },
-      },
-      browserWindow: {
-        width: 1400,
-        height: 900,
-        center: true,
-        icon: '/public/assets/icon.png',
-        webPreferences: {
-          sandbox: true,
-        },
-      },
-      security: {
-        csp: {
-          'default-src': "'self'",
-          'connect-src': ["'self'", 'https://api.example.com'],
-        },
-      },
-      ui: {
-        appMenu: {
-          enabled: true,
-        },
-        trayMenu: {
-          enabled: true,
-          icon: '/public/assets/tray.png',
-          tooltip: 'MyApp',
-        },
-        splashScreen: {
-          image: '/public/assets/splash.png',
-          width: 600,
-          height: 400,
-        },
-      },
-      capacitorPlugins: {
-        preferences: true,
-      },
-      builder: {
-        win: {
-          signExecutable: false,
-        },
-      },
-    } satisfies ElectronConfig,
+};
+
+export default config;
+```
+
+**Electron's own configuration lives in `electron.config.ts`** at the project
+root (scaffolded by `cap-electron add`, sourced directly from
+[`@devioarts/electron`](https://github.com/devioarts/electron)'s own template
+— same file, same shape, as a plain `@devioarts/electron` project would have):
+
+```typescript
+import type { ElectronConfig } from '@devioarts/electron';
+
+const config: ElectronConfig = {
+  appId: 'com.example.app',
+  appName: 'MyApp',
+
+  dev: {
+    url: 'http://localhost:5173',
+    openDevTools: true,
+  },
+
+  app: {
+    loadMode: 'protocol',
+    distDir: 'dist', // keep in sync with capacitor.config.ts's webDir
+    protocol: {
+      scheme: 'capacitor-electron',
+      capacitorFileAccess: 'passive', // Capacitor-only — see below
+    },
+    singleInstance: true,
+    persistWindowState: true,
+  },
+
+  browserWindow: {
+    width: 1400,
+    height: 900,
+  },
+
+  ui: {
+    appMenu: { enabled: true },
+    trayMenu: { enabled: true, icon: 'tray.png', tooltip: 'MyApp' },
+  },
+
+  capacitorPlugins: {
+    preferences: true, // Capacitor-only — see below
   },
 };
 
 export default config;
 ```
 
-`cap-electron sync` writes a filtered runtime copy to `electron/capacitor.config.json`.
-Project-root asset paths that start with `/` are copied into `electron/assets/` and rewritten to filenames in the generated config.
+For the full field reference (`dev`, `app`, `browserWindow`, `security`,
+`ui`, `autoUpdater`, `plugins`, ...) see
+[`@devioarts/electron`'s own README](https://github.com/devioarts/electron) —
+it's the same `ElectronConfig` type, not a fork. `electron/main.ts` imports
+this file directly and bundles it in, so there's no intermediate generated
+JSON for Electron's own settings anymore.
 
-### Sections
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `dev` | object | — | Development workflow settings |
-| `app` | object | — | Application lifecycle, serving mode, protocols, window state, and updater |
-| `browserWindow` | object | — | Pass-through to Electron `BrowserWindowConstructorOptions` |
-| `security` | object | — | Platform-managed security policy |
-| `ui` | object | — | Native menu, tray, and splash screen helpers |
-| `capacitorPlugins` | object | — | Switches for built-in Capacitor plugin implementations |
-| `builder` | object | — | Deep-merged into the default `electron-builder` configuration |
-
-### `dev`
+Two fields are Capacitor-only additions (declaration merging, not part of
+`@devioarts/electron` itself):
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `dev.url` | `string` | `http://localhost:5173` | Dev server URL used by `cap-electron run` |
-| `dev.openDevTools` | `boolean` | `true` in dev, `false` in prod | Open DevTools when the main window launches |
+| `app.protocol.capacitorFileAccess` | `'passive' \| 'all' \| { extensions: string[] }` | `'passive'` | File types served by `Capacitor.convertFileSrc()` under `loadMode: 'protocol'`. `'passive'` allows common image, media, and font files |
+| `capacitorPlugins.preferences` | `boolean` | `true` | Native `@capacitor/preferences` bridge. Set `false` to use the plugin's web/localStorage fallback |
 
-### `app`
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `app.serveMode` | `'file' \| 'protocol' \| 'server'` | `'file'` | Production serving mode. Use `'protocol'` for web-style absolute paths without a server, or `'server'` for Web APIs that require an HTTP origin |
-| `app.protocol.scheme` | `string` | `'capacitor-electron'` | Internal renderer protocol scheme used by `serveMode: 'protocol'` |
-| `app.protocol.hostname` | `string` | `'localhost'` | Internal renderer protocol hostname used by `serveMode: 'protocol'` |
-| `app.protocol.handler` | `'buffer' \| 'handle'` | `'buffer'` | Internal protocol implementation. `'buffer'` is the compatibility default; `'handle'` opts into Electron's newer `protocol.handle` API |
-| `app.protocol.debug` | `boolean` | `false` | Expose diagnostics at `/__cap_electron_protocol_debug` and include detailed protocol error responses |
-| `app.protocol.capacitorFileAccess` | `'passive' \| 'all' \| { extensions: string[] }` | `'passive'` | File types served by `Capacitor.convertFileSrc()` in protocol mode. `'passive'` allows common image, media, and font files; use an extension allowlist such as `{ extensions: ['.pdf', '.svg'] }` or `'all'` only for trusted files |
-| `app.singleInstance` | `boolean` | `true` | Prevent more than one instance; second launch focuses the existing window |
-| `app.persistWindowState` | `boolean` | `false` | Remember window size and position between launches |
-| `app.deepLinkingScheme` | `string` | — | Custom URL protocol for deep linking, e.g. `'myapp'` for `myapp://` |
-| `app.appLauncherSchemes` | `string[]` | — | Extra URL schemes allowed for `@capacitor/app-launcher` |
-| `app.externalWindowAllowedSchemes` | `string[]` | `[]` | Extra non-web URL schemes external managed windows may hand off to the OS via `shell.openExternal` |
-| `app.autoUpdater` | object | — | `electron-updater` settings |
-| `app.autoUpdater.enabled` | `boolean` | `false` | Enable `electron-updater`; only active in packaged production builds |
-| `app.autoUpdater.channel` | `'latest' \| 'beta' \| 'alpha'` | `'latest'` | Update channel to follow |
-| `app.autoUpdater.autoDownload` | `boolean` | `false` | Automatically download an update after it is found |
-| `app.autoUpdater.autoInstallOnQuit` | `boolean` | `true` | Install a downloaded update when the app quits |
-| `app.autoUpdater.allowPrerelease` | `boolean` | `false` | Include prerelease versions |
-| `app.autoUpdater.allowDowngrade` | `boolean` | `false` | Allow installing an older version |
-| `app.security.secureStorageKeys` | `'plain' \| 'hashed'` | `'plain'` | Store secureStorage JSON keys as original names or deterministic hashes |
-
-When `app.serveMode` is `'protocol'`, the app must register its internal
-protocol before loading the renderer. Registration failures are logged and the
-startup stops instead of silently falling back to another serving mode, because a
-fallback would change the renderer origin and IPC trust model.
-In protocol mode, configured CSP is also written directly onto every custom
-protocol response, including error responses.
-The default protocol handler remains `'buffer'` intentionally: Electron's newer
-`protocol.handle` API is available through `app.protocol.handler: 'handle'`, but
-the template keeps the older buffer handler as the compatibility default until
-`handle` has been validated across the packaging and custom-scheme cases this
-project supports.
-
-When `app.deepLinkingScheme` is configured, keep `app.singleInstance` enabled
-unless you deliberately want separate processes. Running-instance deep links on
-Windows and Linux are delivered through Electron's `second-instance` event; with
-`singleInstance: false`, a second launch is not forwarded to the existing window.
-
-When `app.serveMode` is `'file'`, privileged IPC is trusted only for renderer
-files under the packaged app root (`resources/app/`). Other local `file://` URLs
-do not receive trusted IPC just because they use the `file` scheme.
-
-See [window state](docs/window-state-persistence.md), [deep linking](docs/deep-linking.md), [browser/app launcher](docs/browser.md), [in-app browser](docs/in-app-browser.md), and [auto-updater](docs/auto-updater.md).
-
-### `browserWindow`
-
-`browserWindow` is passed to `new BrowserWindow(...)`, so Electron's normal window options are supported:
-
-```typescript
-plugins: {
-  Electron: {
-    browserWindow: {
-      width: 1200,
-      height: 800,
-      minWidth: 900,
-      minHeight: 600,
-      center: true,
-      titleBarStyle: 'hiddenInset',
-      autoHideMenuBar: true,
-      icon: '/public/assets/icon.png',
-      webPreferences: {
-        sandbox: true,
-      },
-    },
-  },
-},
-```
-
-The platform always enforces these values for the main window:
+`electron/main.ts` always enforces these `BrowserWindow` values, regardless of
+what `electron.config.ts` sets:
 
 ```typescript
 webPreferences: {
-  preload: '<managed by capacitor-electron>',
+  preload: '<managed by @devioarts/electron>',
   contextIsolation: true,
   nodeIntegration: false,
 }
 ```
 
-They are intentionally not configurable, because the preload bridge and security model depend on them.
-
-### `security`
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `security.csp` | `string \| Record<string, string \| string[]> \| false` | environment default | Content Security Policy injected via response headers |
-
-See [content security policy](docs/content-security-policy.md).
-
-### `ui`
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `ui.appMenu` | object | Electron default | Set `enabled: true` to read `electron/src/user/menu/app.ts`; if it returns `null`, use the built-in preset |
-| `ui.contextMenu` | object | disabled | Set `enabled: true` to read `electron/src/user/menu/context.ts` |
-| `ui.trayMenu` | object | disabled | Set `enabled: true` to create the tray icon and read `electron/src/user/menu/tray.ts` |
-| `ui.splashScreen` | object | disabled | Splash screen shown while the app loads |
-| `ui.dockMenu` | object | disabled | Set `enabled: true` to read `electron/src/user/menu/dock.ts`; also supports hiding the macOS Dock icon |
-
-See [native menus](docs/menus.md), [tray menu](docs/tray-menu.md), and [splash screen](docs/splash-screen.md).
-
-### `capacitorPlugins`
-
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `capacitorPlugins.preferences` | `boolean` | `true` | Native `@capacitor/preferences` bridge. Set `false` to use the plugin's web/localStorage fallback |
-
-### `builder`
-
-`builder` is deep-merged into the template's default `electron-builder` configuration. This lets you keep the default packaging behavior while overriding any builder option:
-
-```typescript
-plugins: {
-  Electron: {
-    builder: {
-      appId: 'com.example.myapp.desktop',
-      productName: 'MyApp',
-      publish: {
-        provider: 'github',
-        owner: 'your-org',
-        repo: 'your-repo',
-      },
-      mac: {
-        category: 'public.app-category.productivity',
-      },
-      win: {
-        target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
-      },
-      nsis: {
-        oneClick: false,
-      },
-    },
-  },
-},
-```
+**Packaging** (`electron-builder.config.ts`, also at the project root, also
+sourced from `@devioarts/electron`'s own template) is a plain
+`electron-builder` `Configuration` — see
+[electron-builder's own docs](https://www.electron.build/configuration) for
+every field. `cap-electron build` delegates to `dae build`
+(`@devioarts/electron`'s own CLI), which needs `electron-builder` installed as
+a devDependency at the **project root** (not inside `electron/`) — `npm install
+--save-dev electron-builder` there if `cap-electron build` reports it missing.
 
 ---
 
@@ -651,7 +514,7 @@ See [docs/deep-linking.md](docs/deep-linking.md) for per-platform behaviour and 
 
 ## Global shortcuts
 
-Register system-wide keyboard shortcuts that fire even when the app has no focus. Define them in `electron/src/user/shortcuts.ts`:
+Register system-wide keyboard shortcuts that fire even when the app has no focus. Define them in `electron/user/shortcuts.ts`:
 
 ```typescript
 export const shortcuts: GlobalShortcutDef[] = [
@@ -668,7 +531,7 @@ See [docs/global-shortcuts.md](docs/global-shortcuts.md) for all variants, built
 
 ## Tray menu
 
-Show a system-tray icon. Enable in `capacitor.config.ts` and customise the context menu in `electron/src/user/menu/tray.ts`:
+Show a system-tray icon. Enable in `capacitor.config.ts` and customise the context menu in `electron/user/menu/tray.ts`:
 
 ```typescript
 plugins: {
@@ -691,7 +554,7 @@ See [docs/tray-menu.md](docs/tray-menu.md) for icon formats and context menu opt
 
 ## Native menus
 
-Application, context, Dock, and tray menus are user-owned files under `electron/src/user/menu/`. Use config only to enable the surface or select the simple preset:
+Application, context, Dock, and tray menus are user-owned files under `electron/user/menu/`. Use config only to enable the surface or select the simple preset:
 
 ```typescript
 plugins: {

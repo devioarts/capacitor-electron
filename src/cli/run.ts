@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // cap-electron run — full dev workflow with hot-reload:
-//   • reads dev URL from electron/capacitor.config.json → plugins.Electron.dev.url (fallback localhost:5173)
+//   • reads dev URL from electron.config.ts (project root) → dev.url (fallback localhost:5173)
 //   • starts npm run dev in project root if dev server isn't running yet
 //   • builds + watches electron sources via esbuild
 //   • waits for dev server, then launches Electron
@@ -13,6 +13,7 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawn, type ChildProcess } from 'child_process';
 import { detectPackageManager } from './pm.js';
+import { loadElectronConfig } from './electron-config-loader.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const marker = `${path.sep}node_modules${path.sep}`;
@@ -31,7 +32,7 @@ if (!fs.existsSync(path.join(electronDir, 'package.json'))) {
   process.exit(1);
 }
 
-const { url: devUrl, host, port } = readDevUrl();
+const { url: devUrl, host, port } = await readDevUrl();
 
 const children: ChildProcess[] = [];
 const watchers: fs.FSWatcher[] = [];
@@ -289,12 +290,10 @@ function findElectronCli(electronDir: string, capacitorRoot: string): string {
   process.exit(1);
 }
 
-function readDevUrl(): { url: string; host: string; port: number } {
+async function readDevUrl(): Promise<{ url: string; host: string; port: number }> {
   try {
-    const cfgPath = path.join(electronDir, 'capacitor.config.json');
-    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8')) as Record<string, unknown>;
-    const electronPlugin = (cfg['plugins'] as Record<string, unknown> | undefined)?.['Electron'] as Record<string, unknown> | undefined;
-    const dev = electronPlugin?.['dev'] as Record<string, unknown> | undefined;
+    const config = await loadElectronConfig(capacitorRoot);
+    const dev = config['dev'] as Record<string, unknown> | undefined;
     const url = dev?.['url'] as string | undefined;
     if (url) {
       const parsed = new URL(url);

@@ -61,12 +61,22 @@ export default tseslint.config(
     },
   },
 
+  // Capacitor plugin shims — every method is contractually async (the
+  // Capacitor plugin interface returns Promise<T>) even when the
+  // implementation is synchronous; forcing an artificial await would be
+  // pure noise, not a code-quality improvement.
+  {
+    files: ['src/adapter/main/plugins/**/*.ts'],
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+    },
+  },
+
   // Ignore generated, built, and third-party code
   {
     ignores: [
       'dist/**',
       'node_modules/**',
-      'src/template-electron/**',
       'playwright-report/**',
       'test-results/**',
     ],

@@ -42,7 +42,7 @@ beforeAll(async () => {
   );
 
   // Import the module — side effects run here (mkdirSync, readFileSync attempt).
-  await import('../../src/template-electron/src/system/static/capacitor-api/preferences-main.js');
+  await import('../../src/adapter/main/plugins/preferences-main.js');
 });
 
 afterAll(() => {

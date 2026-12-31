@@ -31,7 +31,7 @@ const config: CapacitorConfig = {
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `ui.trayMenu.enabled` | `boolean` | `false` | Enable the tray icon and read `electron/src/user/menu/tray.ts` |
+| `ui.trayMenu.enabled` | `boolean` | `false` | Enable the tray icon and read `electron/user/menu/tray.ts` |
 | `ui.trayMenu.icon` | `string` | — | Tray icon asset. Use `'tray.png'` for `electron/assets/tray.png`, or `'/public/assets/tray.png'` to copy from the project root during sync. Falls back to the window icon (`browserWindow.icon`). |
 | `ui.trayMenu.tooltip` | `string` | — | Tooltip shown on hover |
 | `ui.trayMenu.minimizeToTray` | `boolean` | `false` | Hide the window instead of quitting when the user clicks the close button |
@@ -40,7 +40,7 @@ const config: CapacitorConfig = {
 
 ## Customize the context menu
 
-Edit `electron/src/user/menu/tray.ts` — this file is never overwritten by `cap-electron sync`.
+Edit `electron/user/menu/tray.ts` — this file is never overwritten by `cap-electron sync`.
 
 ```typescript
 import { app, type MenuItemConstructorOptions } from 'electron';

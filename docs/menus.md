@@ -4,12 +4,12 @@ Electron has four native menu surfaces: application menu, renderer context menu,
 
 | Menu | Enable/configure | User file |
 |---|---|---|
-| Application menu | `ui.appMenu.enabled` | `electron/src/user/menu/app.ts` |
-| Renderer context menu | `ui.contextMenu.enabled` | `electron/src/user/menu/context.ts` |
-| macOS Dock menu | `ui.dockMenu.enabled` | `electron/src/user/menu/dock.ts` |
-| Tray menu | `ui.trayMenu.enabled` | `electron/src/user/menu/tray.ts` |
+| Application menu | `ui.appMenu.enabled` | `electron/user/menu/app.ts` |
+| Renderer context menu | `ui.contextMenu.enabled` | `electron/user/menu/context.ts` |
+| macOS Dock menu | `ui.dockMenu.enabled` | `electron/user/menu/dock.ts` |
+| Tray menu | `ui.trayMenu.enabled` | `electron/user/menu/tray.ts` |
 
-All files under `electron/src/user/menu/` are safe to edit and are not overwritten by `cap-electron upgrade`.
+All files under `electron/user/menu/` are safe to edit and are not overwritten by `cap-electron upgrade`.
 
 ---
 
@@ -29,10 +29,10 @@ plugins: {
 },
 ```
 
-When `ui.appMenu.enabled` is `true`, Capacitor Electron calls `electron/src/user/menu/app.ts`. If that file returns `null`, the built-in preset is used.
+When `ui.appMenu.enabled` is `true`, Capacitor Electron calls `electron/user/menu/app.ts`. If that file returns `null`, the built-in preset is used.
 
 ```typescript
-// electron/src/user/menu/app.ts
+// electron/user/menu/app.ts
 import type { MenuItemConstructorOptions } from 'electron';
 import type { MenuContext } from '../../system/static/electron-api/menu-main';
 
@@ -56,7 +56,7 @@ export function appMenu(ctx: MenuContext): MenuItemConstructorOptions[] {
 
 ### Built-in Preset
 
-The template `electron/src/user/menu/app.ts` ships with an editable example menu. Return `null` from that file when you want to use this built-in preset instead.
+The template `electron/user/menu/app.ts` ships with an editable example menu. Return `null` from that file when you want to use this built-in preset instead.
 
 ```typescript
 plugins: {
@@ -74,7 +74,7 @@ plugins: {
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `ui.appMenu.enabled` | `boolean` | `false` | Read `electron/src/user/menu/app.ts`; if it returns `null`, use the built-in preset |
+| `ui.appMenu.enabled` | `boolean` | `false` | Read `electron/user/menu/app.ts`; if it returns `null`, use the built-in preset |
 | `ui.appMenu.hide` | `boolean` | `false` | Hide the menu; on macOS a minimal Quit menu is kept |
 | `ui.appMenu.editMenu` | `boolean` | `true` | Include the standard Edit menu in the built-in preset |
 | `ui.appMenu.viewMenu` | `boolean` | `true` in dev, `false` in prod | Include the View menu (Reload, DevTools, Zoom) in the built-in preset |
@@ -119,7 +119,7 @@ plugins: {
 |---|---|---|---|
 | `ui.contextMenu.enabled` | `boolean` | `false` | Listen for native right-click context menu events and enable `window.Electron.showContextMenu()` |
 
-Then edit `electron/src/user/menu/context.ts`:
+Then edit `electron/user/menu/context.ts`:
 
 ```typescript
 import type { MenuItemConstructorOptions } from 'electron';
@@ -208,7 +208,7 @@ await window.Electron.showContextMenu({
 Use menu actions when a context menu item should notify the web app:
 
 ```typescript
-// electron/src/user/menu/context.ts
+// electron/user/menu/context.ts
 export function contextMenu(ctx: ContextMenuContext): MenuItemConstructorOptions[] | null {
   return [
     {
@@ -254,10 +254,10 @@ plugins: {
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `ui.dockMenu.enabled` | `boolean` | `false` | Read `electron/src/user/menu/dock.ts` and set it as the macOS Dock menu |
+| `ui.dockMenu.enabled` | `boolean` | `false` | Read `electron/user/menu/dock.ts` and set it as the macOS Dock menu |
 | `ui.dockMenu.hideIcon` | `boolean` | `false` | Hide the macOS Dock icon. When hidden, the Dock menu is not visible to the user |
 
-Then edit `electron/src/user/menu/dock.ts`:
+Then edit `electron/user/menu/dock.ts`:
 
 ```typescript
 import type { MenuItemConstructorOptions } from 'electron';
@@ -277,7 +277,7 @@ export function dockMenu(ctx: MenuContext): MenuItemConstructorOptions[] {
 
 ## Tray Menu
 
-Tray menus are covered in [tray-menu.md](tray-menu.md). They use `ui.trayMenu.enabled` and `electron/src/user/menu/tray.ts`.
+Tray menus are covered in [tray-menu.md](tray-menu.md). They use `ui.trayMenu.enabled` and `electron/user/menu/tray.ts`.
 
 ---
 

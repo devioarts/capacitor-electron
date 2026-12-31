@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 // capacitor:sync — mirrors what "cap sync" does for other platforms:
 //   1. Processes capacitor.config → writes electron/capacitor.config.json
+//      (appId/appName/webDir/backgroundColor + other plugins' declared config
+//      sections only — Electron's OWN settings live in electron.config.ts now,
+//      not here; see docs/architecture.md)
 //   2. Scans for Capacitor Electron plugins, generates:
-//        src/system/generated/plugins-preload-auto.ts  — preload plugin registry
-//        src/system/generated/plugins-main-auto.ts     — main-process plugin registration
+//        capacitor-plugins/generated/preload.ts  — preload plugin registry
+//        capacitor-plugins/generated/main.ts     — main-process plugin registration
+//   3. Runs `dae sync` to regenerate electron/plugins/generated/* — @devioarts/electron's
+//      own third-party plugin system, unrelated to Capacitor plugins above.
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+import { execFileSync } from 'child_process';
 import { ensurePublicInit, ensureRootScriptTag } from './electron-init.js';
+import { findDaeCli } from './dae-resolve.js';
 import {
   type PluginEntry,
   assertPackageName,
@@ -39,8 +46,6 @@ if (!fs.existsSync(electronDir)) {
 }
 
 const depRequire = createRequire(import.meta.url);
-
-type MutableRecord = Record<string, unknown>;
 
 function findPlugins(): PluginEntry[] {
   const pkgPath = path.join(capacitorRoot, 'package.json');
@@ -94,76 +99,9 @@ function findPlugins(): PluginEntry[] {
   return found;
 }
 
-function isRecord(value: unknown): value is MutableRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function cloneJsonObject(value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value)) as unknown;
-}
-
-function copyProjectAssetToElectronAssets(rawValue: string, configPath: string): string {
-  if (!rawValue.startsWith('/')) return rawValue;
-
-  const projectRoot = path.resolve(capacitorRoot);
-  const relativeFromRoot = rawValue.replace(/^\/+/, '');
-  const src = path.resolve(projectRoot, relativeFromRoot);
-
-  if (!isInsideDir(projectRoot, src)) {
-    throw new Error(`${configPath} must point inside the project root: ${rawValue}`);
-  }
-
-  if (!fs.existsSync(src)) {
-    throw new Error(`${configPath} points to a missing asset: ${rawValue}`);
-  }
-
-  const stat = fs.statSync(src);
-  if (!stat.isFile()) {
-    throw new Error(`${configPath} must point to a file: ${rawValue}`);
-  }
-
-  const destName = path.basename(src);
-  if (!destName) {
-    throw new Error(`${configPath} must include a filename: ${rawValue}`);
-  }
-
-  const assetsDir = path.join(electronDir, 'assets');
-  const dest = path.join(assetsDir, destName);
-  fs.mkdirSync(assetsDir, { recursive: true });
-
-  if (path.resolve(src) !== path.resolve(dest)) {
-    fs.copyFileSync(src, dest);
-  }
-
-  console.log(`  Asset copied: ${configPath} ${rawValue} → electron/assets/${destName}`);
-  return destName;
-}
-
-function normalizeElectronAssetPaths(electronPlugin: unknown): unknown {
-  const normalized = cloneJsonObject(electronPlugin);
-  if (!isRecord(normalized)) return normalized;
-
-  const browserWindow = normalized['browserWindow'];
-  if (isRecord(browserWindow) && typeof browserWindow['icon'] === 'string') {
-    browserWindow['icon'] = copyProjectAssetToElectronAssets(browserWindow['icon'], 'plugins.Electron.browserWindow.icon');
-  }
-
-  const ui = normalized['ui'];
-  const tray = isRecord(ui) ? ui['trayMenu'] : undefined;
-  if (isRecord(tray) && typeof tray['icon'] === 'string') {
-    tray['icon'] = copyProjectAssetToElectronAssets(tray['icon'], 'plugins.Electron.ui.trayMenu.icon');
-  }
-
-  const splashScreen = isRecord(ui) ? ui['splashScreen'] : undefined;
-  if (isRecord(splashScreen) && typeof splashScreen['image'] === 'string') {
-    splashScreen['image'] = copyProjectAssetToElectronAssets(splashScreen['image'], 'plugins.Electron.ui.splashScreen.image');
-  }
-
-  return normalized;
-}
-
-
-const GLOBALS_REFERENCE = '/// <reference types="@devioarts/capacitor-electron/globals" />';
+// window.Electron.* typings now live in @devioarts/electron itself (declaration
+// merging in its own `.` export) — this package no longer duplicates them.
+const GLOBALS_REFERENCE = '/// <reference types="@devioarts/electron" />';
 
 function injectGlobalsReference(projectRoot: string): void {
   // Candidate files where Vite/Capacitor/Nuxt/SvelteKit projects keep ambient references.
@@ -200,7 +138,7 @@ async function main(): Promise<void> {
   ensurePublicInit(capacitorRoot);
   ensureRootScriptTag(capacitorRoot);
 
-  const generatedDir = path.join(electronDir, 'src', 'system', 'generated');
+  const generatedDir = path.join(electronDir, 'capacitor-plugins', 'generated');
   fs.mkdirSync(generatedDir, { recursive: true });
 
   console.log('Scanning for Capacitor Electron plugins...\n');
@@ -215,17 +153,23 @@ async function main(): Promise<void> {
     }
   }
 
-  fs.writeFileSync(path.join(generatedDir, 'plugins-preload-auto.ts'), generateElectronPluginsAuto(plugins));
-  console.log(`\nWritten: src/system/generated/plugins-preload-auto.ts`);
+  fs.writeFileSync(path.join(generatedDir, 'preload.ts'), generateElectronPluginsAuto(plugins));
+  console.log(`\nWritten: capacitor-plugins/generated/preload.ts`);
 
-  fs.writeFileSync(path.join(generatedDir, 'plugins-main-auto.ts'), generateElectronMainAuto(plugins));
-  console.log(`Written: src/system/generated/plugins-main-auto.ts`);
+  fs.writeFileSync(path.join(generatedDir, 'main.ts'), generateElectronMainAuto(plugins));
+  console.log(`Written: capacitor-plugins/generated/main.ts`);
 
-  // ── 2. Inject /// <reference types="@devioarts/capacitor-electron/globals" /> ──
+  // ── 2. Inject /// <reference types="@devioarts/electron" /> ──────────────
 
   injectGlobalsReference(capacitorRoot);
 
   // ── 3. Capacitor config → electron/capacitor.config.json ─────────────────
+  //
+  // Only appId/appName/webDir/backgroundColor (used by cap-electron copy/run,
+  // and as capacitorPlugins' own config-section contract below) — Electron's
+  // OWN settings (dev, app, browserWindow, ui, security, ...) live directly in
+  // electron.config.ts now, imported by electron/main.ts at build time, not
+  // regenerated here.
 
   console.log('\nProcessing capacitor config...');
   const cfg = await readCapacitorConfig();
@@ -236,17 +180,16 @@ async function main(): Promise<void> {
     if (cfg['webDir'])           filtered['webDir']           = cfg['webDir'];
     if (cfg['backgroundColor'])  filtered['backgroundColor']  = cfg['backgroundColor'];
 
+    // Collect config section names declared by installed plugins via configSections
+    // (e.g. a plugin reading its own `plugins.CapacitorSQLite` section) — unrelated
+    // to Electron's own config, which no longer lives under capacitor.config.ts's plugins.
     const allPluginsCfg = cfg['plugins'] as Record<string, unknown> | undefined;
-    const electronPlugin = allPluginsCfg?.['Electron'];
-
-    // Collect config section names declared by installed plugins via configSections.
     const extraSections = new Set<string>();
     for (const p of plugins) {
       for (const s of p.configSections ?? []) extraSections.add(s);
     }
 
     const pluginsOut: Record<string, unknown> = {};
-    if (electronPlugin) pluginsOut['Electron'] = normalizeElectronAssetPaths(electronPlugin);
     for (const section of extraSections) {
       if (allPluginsCfg?.[section] !== undefined) pluginsOut[section] = allPluginsCfg[section];
     }
@@ -264,6 +207,25 @@ async function main(): Promise<void> {
     }
   } else {
     console.warn('[cap-electron] Could not read capacitor config — skipping.');
+  }
+
+  // ── 4. dae sync — regenerates electron/plugins/generated/* for @devioarts/electron's
+  //      own third-party plugin system ("dae": {"plugin": true} marker), unrelated
+  //      to the Capacitor plugin scan above. No-op if @devioarts/electron isn't
+  //      installed yet (first-ever `cap-electron add` run, before npm install).
+
+  const daeCli = findDaeCli(electronDir);
+  if (daeCli) {
+    console.log('\nRunning dae sync...');
+    try {
+      execFileSync(process.execPath, [daeCli, 'sync'], {
+        cwd: capacitorRoot,
+        stdio: 'inherit',
+        env: { ...process.env, DAE_PROJECT_ROOT: capacitorRoot },
+      });
+    } catch {
+      console.warn('[cap-electron] dae sync failed — see output above.');
+    }
   }
 }
 

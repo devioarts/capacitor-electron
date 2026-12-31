@@ -8,7 +8,7 @@ function loadCapacitor(
   fileSrcConfig: unknown,
   invoke: (channel: string, opts: unknown) => unknown = () => undefined,
 ): Record<string, unknown> {
-  const source = readFileSync(join(process.cwd(), 'src/template-electron/src/system/js/electron-init.js'), 'utf-8');
+  const source = readFileSync(join(process.cwd(), 'templates/electron/electron-init.js'), 'utf-8');
   const context = {
     URL,
     window: {

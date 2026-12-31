@@ -68,7 +68,7 @@ electron-builder can convert it to the required platform formats:
 | Windows | `assets/icon.png` | `assets/icon.ico` |
 | Linux | `assets/icon.png` | — |
 
-If Windows still shows the Electron icon, first check `electron-builder.js`: executable
+If Windows still shows the Electron icon, first check `electron-builder.config.ts`: executable
 resource editing must be enabled. This template uses `win.signExecutable: false` to skip
 code signing while still allowing electron-builder to write the icon and metadata into
 the `.exe`. Do not use `win.signAndEditExecutable: false` unless you intentionally want

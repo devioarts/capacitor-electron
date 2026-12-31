@@ -1,6 +1,6 @@
 {
   "name": "@devioarts/capacitor-electron",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Capacitor platform for Electron — CLI tools and templates",
   "type": "module",
   "exports": {
@@ -9,18 +9,23 @@
       "import": "./dist/shared/types.js",
       "require": "./dist/shared/types.cjs"
     },
-    "./globals": {
-      "types": "./dist/shared/globals.d.ts"
+    "./main": {
+      "types": "./dist/adapter/main/index.d.ts",
+      "import": "./dist/adapter/main/index.js"
+    },
+    "./preload": {
+      "types": "./dist/adapter/preload/index.d.ts",
+      "import": "./dist/adapter/preload/index.js"
     }
   },
   "types": "./dist/shared/types.d.ts",
   "files": [
     "dist",
-    "template-electron.tar.gz"
+    "templates"
   ],
   "scripts": {
     "build": "tsx scripts/build.ts",
-    "lint": "eslint src/cli src/shared tests",
+    "lint": "eslint src/cli src/shared src/adapter tests",
     "test": "vitest run tests/unit",
     "test:unit": "vitest run tests/unit",
     "pretest:integration": "npm run build",
@@ -67,7 +72,8 @@
     "@capacitor/cli": ">=8.0.0"
   },
   "dependencies": {
-    "tar": "^7.0.0"
+    "@devioarts/electron": "file:../../github/electron",
+    "esbuild": "^0.28.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",
@@ -75,7 +81,6 @@
     "@playwright/test": "^1.61.0",
     "@types/node": "^24.0.0",
     "electron": "43.0.0",
-    "esbuild": "^0.28.0",
     "eslint": "^10.6.0",
     "tsx": "^4.0.0",
     "typescript": "^6.0.0",

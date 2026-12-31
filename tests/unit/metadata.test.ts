@@ -43,7 +43,7 @@ describe('collectElectronPackageMetadata', () => {
     }));
 
     expect(collectElectronPackageMetadata(root)).toEqual({
-      appMeta: { appId: 'com.example.desktop', appName: 'Example Desktop' },
+      appMeta: { appId: 'com.example.desktop', appName: 'Example Desktop', webDir: 'dist' },
       packageName: 'example-root',
       packageJson: {
         name: 'example-root',

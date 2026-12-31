@@ -9,11 +9,11 @@ import * as ElectronMock from '../../tests/__mocks__/electron.js';
 
 // ── Module import (dynamic because top-level registerPlugin + app.on) ──────────
 
-let LocalNotifications: new () => InstanceType<typeof import('../../src/template-electron/src/system/static/capacitor-api/local-notifications-main.js')['LocalNotifications']>;
+let LocalNotifications: new () => InstanceType<typeof import('../../src/adapter/main/plugins/local-notifications-main.js')['LocalNotifications']>;
 let resetNotificationsForTesting: () => void;
 
 beforeAll(async () => {
-  const mod = await import('../../src/template-electron/src/system/static/capacitor-api/local-notifications-main.js');
+  const mod = await import('../../src/adapter/main/plugins/local-notifications-main.js');
   LocalNotifications = mod.LocalNotifications;
   resetNotificationsForTesting = mod.resetNotificationsForTesting;
 });

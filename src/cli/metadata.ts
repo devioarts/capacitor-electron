@@ -6,6 +6,7 @@ type JsonRecord = Record<string, unknown>;
 export interface AppMeta {
   appName: string;
   appId: string;
+  webDir: string;
 }
 
 export interface ElectronPackageMetadata {
@@ -27,17 +28,17 @@ const ROOT_METADATA_KEYS = [
 export function readAppMeta(root: string): AppMeta {
   if (process.env['CAPACITOR_CONFIG']) {
     try {
-      const cfg = JSON.parse(process.env['CAPACITOR_CONFIG']) as { appName?: string; appId?: string };
-      if (cfg.appId && cfg.appName) return { appName: cfg.appName, appId: cfg.appId };
+      const cfg = JSON.parse(process.env['CAPACITOR_CONFIG']) as { appName?: string; appId?: string; webDir?: string };
+      if (cfg.appId && cfg.appName) return { appName: cfg.appName, appId: cfg.appId, webDir: cfg.webDir ?? 'dist' };
     } catch { /* fall through */ }
   }
 
   const jsonCfg = path.join(root, 'capacitor.config.json');
   if (fs.existsSync(jsonCfg)) {
     try {
-      const cfg = JSON.parse(fs.readFileSync(jsonCfg, 'utf-8')) as { appName?: string; appId?: string };
+      const cfg = JSON.parse(fs.readFileSync(jsonCfg, 'utf-8')) as { appName?: string; appId?: string; webDir?: string };
       if (cfg.appId || cfg.appName) {
-        return { appName: cfg.appName ?? 'app', appId: cfg.appId ?? 'com.example.app' };
+        return { appName: cfg.appName ?? 'app', appId: cfg.appId ?? 'com.example.app', webDir: cfg.webDir ?? 'dist' };
       }
     } catch { /* fall through */ }
   }
@@ -49,8 +50,9 @@ export function readAppMeta(root: string): AppMeta {
       const src = fs.readFileSync(cfgFile, 'utf-8');
       const appId = src.match(/appId\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
       const appName = src.match(/appName\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
-      if (appId || appName) {
-        return { appName: appName ?? 'app', appId: appId ?? 'com.example.app' };
+      const webDir = src.match(/webDir\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
+      if (appId || appName || webDir) {
+        return { appName: appName ?? 'app', appId: appId ?? 'com.example.app', webDir: webDir ?? 'dist' };
       }
     } catch { /* fall through */ }
   }
@@ -59,6 +61,7 @@ export function readAppMeta(root: string): AppMeta {
   return {
     appName: stringOrUndefined(rootPkg?.['name']) ?? 'app',
     appId: 'com.example.app',
+    webDir: 'dist',
   };
 }
 

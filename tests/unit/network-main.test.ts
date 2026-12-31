@@ -19,7 +19,7 @@ let getNetworkStatus: () => { connected: boolean; connectionType: string };
 let sameStatus: (a: { connected: boolean; connectionType: string } | null, b: { connected: boolean; connectionType: string }) => boolean;
 
 beforeAll(async () => {
-  const mod = await import('../../src/template-electron/src/system/static/capacitor-api/network-main.js');
+  const mod = await import('../../src/adapter/main/plugins/network-main.js');
   getNetworkStatus = mod.getNetworkStatus;
   sameStatus = mod.sameStatus;
 });

@@ -1,15 +1,20 @@
 #!/usr/bin/env node
-// cap-electron upgrade — copies system files from the installed template into electron/,
-// leaving all src/user/ files and src/system/generated/ untouched.
-// Pass --all to also update electron-builder.js, tsconfig.json, and smart-merge package.json.
+// cap-electron upgrade — re-sources main.ts/preload.ts (unmodified from the
+// installed @devioarts/electron package, with Capacitor's marker-based
+// injections re-applied — see main-preload-inject.ts) and refreshes system
+// files in electron/, leaving all user/plugins/capacitor-plugins files and
+// generated/ directories untouched.
+// Pass --all to also refresh electron.config.ts, electron-builder.config.ts,
+// tsconfig.electron.json (all sourced from the installed @devioarts/electron
+// package, project root), and smart-merge electron/package.json.
 
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
-import { extract } from 'tar';
 import { syncElectronPackageMetadata } from './metadata.js';
+import { findPackageRoot } from './dae-resolve.js';
+import { sourceAndInjectMainPreload } from './main-preload-inject.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -21,104 +26,66 @@ const capacitorRoot = process.env['CAPACITOR_ROOT_DIR']
 const electronDir = path.join(capacitorRoot, 'electron');
 const includeAll = process.argv.includes('--all');
 
-// Individual files always updated.
-const SYSTEM_FILES = [
-  'main.ts',
-  'src/index.ts',
-];
-
-// Directories always updated (all contents replaced).
-const SYSTEM_DIRS = [
-  'src/system/shared',
-  'src/system/static',
-];
-
-// Overwritten only with --all.
-const OPTIONAL_FILES = [
-  'electron-builder.js',
-  'tsconfig.json',
-];
-
-async function main(): Promise<void> {
+function main(): void {
   if (!fs.existsSync(electronDir)) {
     console.error('[cap-electron] electron/ not found — run: npx cap-electron add');
     process.exit(1);
   }
 
-  const templatePath = path.join(__dirname, '..', '..', 'template-electron.tar.gz');
-  if (!fs.existsSync(templatePath)) {
-    console.error(`[cap-electron] Template tarball not found: ${templatePath}`);
-    process.exit(1);
-  }
-
-  let tmpDir: string;
-  try {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-electron-upgrade-'));
-  } catch (e) {
-    console.error(`[cap-electron] Failed to create temp directory: ${e instanceof Error ? e.message : String(e)}`);
+  const templateDir = path.join(__dirname, '..', '..', 'templates', 'electron');
+  if (!fs.existsSync(templateDir)) {
+    console.error(`[cap-electron] Template not found: ${templateDir}`);
     process.exit(1);
   }
 
   try {
-    await extract({ file: templatePath, cwd: tmpDir, strip: 1 });
-
     console.log('[cap-electron] Upgrading system files...\n');
     let updated = 0;
 
-    for (const file of SYSTEM_FILES) {
-      const src = path.join(tmpDir, file);
-      const dest = path.join(electronDir, file);
-      if (!fs.existsSync(src)) continue;
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.copyFileSync(src, dest);
-      console.log(`  updated  ${file}`);
-      updated++;
+    const pkgRoot = findPackageRoot(electronDir, '@devioarts/electron');
+    const pkgTemplates = pkgRoot ? path.join(pkgRoot, 'templates') : null;
+
+    if (pkgTemplates) {
+      try {
+        sourceAndInjectMainPreload(path.join(pkgTemplates, 'electron'), electronDir);
+        console.log('  updated  main.ts');
+        console.log('  updated  preload.ts');
+        updated += 2;
+      } catch (e) {
+        console.error(`  ✗  ${e instanceof Error ? e.message : String(e)}`);
+        process.exit(1);
+      }
+    } else {
+      console.warn('  ⚠  @devioarts/electron not found — skipping main.ts/preload.ts (run npm install in electron/ first)');
     }
 
-    for (const dir of SYSTEM_DIRS) {
-      const srcDir = path.join(tmpDir, dir);
-      if (!fs.existsSync(srcDir)) continue;
-      const destDir = path.join(electronDir, dir);
-      fs.rmSync(destDir, { recursive: true, force: true });
-      copyDirSync(srcDir, destDir);
-      console.log(`  updated  ${dir}/`);
-      updated++;
-    }
-
-    const generatedDir = path.join(electronDir, 'src/system/generated');
+    const generatedDir = path.join(electronDir, 'capacitor-plugins', 'generated');
     if (fs.existsSync(generatedDir)) {
       fs.rmSync(generatedDir, { recursive: true, force: true });
-      console.log('  cleaned  src/system/generated/');
+      console.log('  cleaned  capacitor-plugins/generated/');
     }
 
-    // Add missing user files (never overwrite existing ones).
-    const templateUserDir = path.join(tmpDir, 'src/user');
-    const electronUserDir = path.join(electronDir, 'src/user');
-    if (fs.existsSync(templateUserDir)) {
-      for (const entry of fs.readdirSync(templateUserDir, { withFileTypes: true })) {
-        if (entry.isDirectory()) continue;
-        const dest = path.join(electronUserDir, entry.name);
-        if (!fs.existsSync(dest)) {
-          fs.mkdirSync(electronUserDir, { recursive: true });
-          fs.copyFileSync(path.join(templateUserDir, entry.name), dest);
-          console.log(`  added    src/user/${entry.name} (new file)`);
-          updated++;
-        }
-      }
+    // Add missing user-editable files (never overwrite existing ones): our
+    // own Capacitor plugin extension point, plus @devioarts/electron's own
+    // user/ and plugins/user/ from the installed package.
+    updated += addMissingFiles(path.join(templateDir, 'capacitor-plugins', 'user'), path.join(electronDir, 'capacitor-plugins', 'user'), 'capacitor-plugins/user');
+
+    if (pkgTemplates) {
+      updated += addMissingFiles(path.join(pkgTemplates, 'electron', 'user'), path.join(electronDir, 'user'), 'user');
+      updated += addMissingFiles(path.join(pkgTemplates, 'electron', 'plugins', 'user'), path.join(electronDir, 'plugins', 'user'), 'plugins/user');
+    } else {
+      console.warn('  ⚠  @devioarts/electron not found — skipping user/plugins/user (run npm install in electron/ first)');
     }
 
     if (includeAll) {
-      for (const file of OPTIONAL_FILES) {
-        const src = path.join(tmpDir, file);
-        const dest = path.join(electronDir, file);
-        if (!fs.existsSync(src)) continue;
-        fs.copyFileSync(src, dest);
-        console.log(`  updated  ${file}`);
-        updated++;
+      if (pkgTemplates) {
+        updated += copyOverwrite(path.join(pkgTemplates, 'electron.config.ts'), path.join(capacitorRoot, 'electron.config.ts'));
+        updated += copyOverwrite(path.join(pkgTemplates, 'electron-builder.config.ts'), path.join(capacitorRoot, 'electron-builder.config.ts'));
+        updated += copyOverwrite(path.join(pkgTemplates, 'tsconfig.json'), path.join(capacitorRoot, 'tsconfig.electron.json'));
       }
 
       const pkgUpdated = mergePackageJson(
-        path.join(tmpDir, 'package.json'),
+        path.join(templateDir, 'package.json'),
         path.join(electronDir, 'package.json'),
       );
       if (pkgUpdated) {
@@ -137,7 +104,7 @@ async function main(): Promise<void> {
 
     console.log(`\n[cap-electron] Done — ${updated} item(s) updated.`);
     if (!includeAll) {
-      console.log('  Tip: run with --all to also update electron-builder.js, tsconfig.json, and package.json');
+      console.log('  Tip: run with --all to also refresh electron.config.ts, electron-builder.config.ts, tsconfig.electron.json, and package.json');
     }
 
     console.log('\nRunning sync...');
@@ -145,9 +112,33 @@ async function main(): Promise<void> {
   } catch (e) {
     console.error(`[cap-electron] Upgrade failed: ${e instanceof Error ? e.message : String(e)}`);
     process.exit(1);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+}
+
+// Copies top-level files (not subdirectories) from templateDir into electronDir
+// that don't already exist there. Returns the number of files added.
+function addMissingFiles(templateDir: string, electronDir: string, label: string): number {
+  if (!fs.existsSync(templateDir)) return 0;
+
+  let added = 0;
+  for (const entry of fs.readdirSync(templateDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    const dest = path.join(electronDir, entry.name);
+    if (!fs.existsSync(dest)) {
+      fs.mkdirSync(electronDir, { recursive: true });
+      fs.copyFileSync(path.join(templateDir, entry.name), dest);
+      console.log(`  added    ${label}/${entry.name} (new file)`);
+      added++;
+    }
+  }
+  return added;
+}
+
+function copyOverwrite(src: string, dest: string): number {
+  if (!fs.existsSync(src)) return 0;
+  fs.copyFileSync(src, dest);
+  console.log(`  updated  ${path.relative(capacitorRoot, dest)}`);
+  return 1;
 }
 
 function mergePackageJson(templatePkgPath: string, existingPkgPath: string): boolean {
@@ -173,17 +164,9 @@ function mergePackageJson(templatePkgPath: string, existingPkgPath: string): boo
   return true;
 }
 
-function copyDirSync(src: string, dest: string): void {
-  fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
-    if (entry.isDirectory()) copyDirSync(srcPath, destPath);
-    else fs.copyFileSync(srcPath, destPath);
-  }
-}
-
-main().catch((e) => {
+try {
+  main();
+} catch (e) {
   console.error(`[cap-electron] Unexpected error: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);
-});
+}

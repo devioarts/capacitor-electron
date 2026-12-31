@@ -3,9 +3,12 @@
 This page describes the desktop operating systems supported by the built-in
 Capacitor plugin implementations and by the `window.Electron` desktop bridge.
 
-The support matrix is based on the current implementation in `src/template-electron/src/system/static`.
-`Yes` means the API is implemented for that OS through Electron or Node.js. `Partial` means the
-method exists, but OS behavior or this implementation limits part of the contract.
+The Capacitor plugin matrix below is based on the current implementation in
+`src/adapter/main/plugins`. `window.Electron.*` desktop-bridge methods are now implemented
+by [`@devioarts/electron`](https://github.com/devioarts/electron), not this package — see
+its own docs for their platform support. `Yes` means the API is implemented for that OS
+through Electron or Node.js. `Partial` means the method exists, but OS behavior or this
+implementation limits part of the contract.
 
 Official API references:
 

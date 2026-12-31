@@ -7,12 +7,12 @@
   "include": [
     "src/shared/**/*.ts",
     "src/cli/**/*.ts",
+    "src/adapter/**/*.ts",
     "tests/**/*.ts",
     "eslint.config.js"
   ],
   "exclude": [
     "node_modules",
-    "dist",
-    "src/template-electron"
+    "dist"
   ]
 }

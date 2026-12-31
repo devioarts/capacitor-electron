@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // capacitor:add — called by "npx cap add electron"
-// Extracts the bundled template into <capacitorRoot>/electron/ and runs npm install.
+// Copies the bundled template (main.ts/preload.ts excluded — see below) into
+// <capacitorRoot>/electron/, then npm installs and sources the rest (main.ts,
+// preload.ts, user/, plugins/, electron.config.ts, electron-builder.config.ts)
+// directly from the installed @devioarts/electron package — see README/architecture
+// docs for why: they're plain @devioarts/electron files, unrelated to Capacitor,
+// and keeping a second copy here would only drift out of sync with upstream.
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, execSync } from 'child_process';
-import { extract } from 'tar';
 import {
   collectElectronPackageMetadata,
   mergePackageLockMetadata,
   mergePackageMetadata,
 } from './metadata.js';
+import { findPackageRoot } from './dae-resolve.js';
+import { sourceAndInjectMainPreload } from './main-preload-inject.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,19 +35,18 @@ if (fs.existsSync(electronDir)) {
   process.exit(0);
 }
 
-const templatePath = path.join(__dirname, '..', '..', 'template-electron.tar.gz');
+const templatesDir = path.join(__dirname, '..', '..', 'templates', 'electron');
 
-if (!fs.existsSync(templatePath)) {
-  console.error(`[cap-electron] template.tar.gz not found: ${templatePath}`);
+if (!fs.existsSync(templatesDir)) {
+  console.error(`[cap-electron] template not found: ${templatesDir}`);
   process.exit(1);
 }
 
 console.log('[cap-electron] Adding Electron platform...');
 try {
-  fs.mkdirSync(electronDir, { recursive: true });
-  await extract({ file: templatePath, cwd: electronDir, strip: 1 });
+  fs.cpSync(templatesDir, electronDir, { recursive: true });
 } catch (e) {
-  console.error(`[cap-electron] Failed to extract template: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`[cap-electron] Failed to copy template: ${e instanceof Error ? e.message : String(e)}`);
   fs.rmSync(electronDir, { recursive: true, force: true });
   process.exit(1);
 }
@@ -76,6 +81,8 @@ try {
   process.exit(1);
 }
 
+sourceFromInstalledElectronPackage();
+
 console.log('\n[cap-electron] Running update...');
 try {
   execFileSync(process.execPath, [path.join(__dirname, 'update.js')], { stdio: 'inherit' });
@@ -91,3 +98,41 @@ try {
 }
 
 console.log('\n[cap-electron] Done — electron/ added.');
+
+// electron/main.ts, electron/preload.ts, electron/user/, electron/plugins/
+// (@devioarts/electron's own third-party plugin system — unrelated to the
+// Capacitor plugin bridge in electron/capacitor-plugins/), electron.config.ts,
+// and electron-builder.config.ts are sourced directly from the now-installed
+// package instead of a second copy in this repo — main.ts/preload.ts get
+// Capacitor's marker-based injections applied (see main-preload-inject.ts),
+// everything else is copied unmodified. Only runs once electron/node_modules exists.
+function sourceFromInstalledElectronPackage(): void {
+  const pkgRoot = findPackageRoot(electronDir, '@devioarts/electron');
+  if (!pkgRoot) {
+    console.warn('[cap-electron] @devioarts/electron not found after npm install — skipping main.ts/preload.ts/user/plugins/config scaffolding.');
+    return;
+  }
+  const pkgTemplates = path.join(pkgRoot, 'templates');
+  if (!fs.existsSync(pkgTemplates)) {
+    console.warn(`[cap-electron] ${pkgTemplates} not found — skipping main.ts/preload.ts/user/plugins/config scaffolding.`);
+    return;
+  }
+
+  sourceAndInjectMainPreload(path.join(pkgTemplates, 'electron'), electronDir);
+  console.log('[cap-electron] Created electron/main.ts, electron/preload.ts (sourced + injected)');
+  copyIfAbsent(path.join(pkgTemplates, 'electron', 'user'), path.join(electronDir, 'user'));
+  copyIfAbsent(path.join(pkgTemplates, 'electron', 'plugins'), path.join(electronDir, 'plugins'));
+  copyIfAbsent(path.join(pkgTemplates, 'electron.config.ts'), path.join(capacitorRoot, 'electron.config.ts'));
+  copyIfAbsent(path.join(pkgTemplates, 'electron-builder.config.ts'), path.join(capacitorRoot, 'electron-builder.config.ts'));
+  // Renamed (not tsconfig.json) — the project root already has its own
+  // tsconfig.json for the web app; this one only covers electron.config.ts/
+  // electron-builder.config.ts/electron/**/*.ts for editors that pick up
+  // secondary tsconfig*.json files, and is never referenced by any build step.
+  copyIfAbsent(path.join(pkgTemplates, 'tsconfig.json'), path.join(capacitorRoot, 'tsconfig.electron.json'));
+}
+
+function copyIfAbsent(src: string, dest: string): void {
+  if (!fs.existsSync(src) || fs.existsSync(dest)) return;
+  fs.cpSync(src, dest, { recursive: true });
+  console.log(`[cap-electron] Created ${path.relative(capacitorRoot, dest)}`);
+}
