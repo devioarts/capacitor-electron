@@ -95,7 +95,7 @@ Starts your Vite dev server (if not already running), builds the Electron app, a
 | `npx cap-electron open` | Alias for `run` |
 | `npx cap-electron build [mac\|win\|linux]` | Delegates to `dae build` (`@devioarts/electron`'s own CLI) — bundles `electron/main.ts`+`preload.ts` and packages with `electron-builder` using the project-root `electron-builder.config.ts`. Defaults to the current OS when no platform is passed |
 | `npx cap-electron kill` | Kill Electron/Node processes tied to this project |
-| `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; user files are not overwritten. Converts 0.3 projects, see [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md) |
+| `npx cap-electron upgrade` | Update system files from the installed package version and run `update`; your files are not overwritten, and a changed `electron/main.ts` or `preload.ts` is kept as `.bak`. Converts 0.3 projects, see [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md) |
 | `npx cap-electron restore` | Alias for `upgrade` |
 | `npx cap-electron upgrade --all` | Also refresh `tsconfig.electron.json` and merge the template's dependencies and scripts into `electron/package.json`. Creates `electron.config.ts` and `electron-builder.config.ts` if they are missing, never overwrites them |
 

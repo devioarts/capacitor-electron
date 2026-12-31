@@ -55,10 +55,10 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 | `Filesystem` limits, `schedule.on` rejected | ✅ unit tests | ✅ | ✅ |
 | Notifications with buttons | ✅ earlier commit | ⚠️ each press reported twice; fixed in 11bf145, not tested again | ✅ |
 | Text reply in a notification | ✅ earlier commit | ⚠️ same as buttons | — |
-| Tray, badge count and progress on the icon | 🧪 not repeated for 1.0 | ✅ | ✅ |
+| Tray, badge count and progress on the icon | 🧪 not repeated for 1.0 | ✅ tray and progress; Electron has no badge count on Windows | ✅ |
 | Installer: clean install, update, reinstall, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | — |
 | `cap-electron run` from a path with a space | 🧪 | ✅ | 🧪 |
-| Window position after a restart | 🧪 | 🧪 | ⚠️ only the size is restored, probably a Wayland limit |
+| Window position after a restart | 🧪 | ✅ | ⚠️ only the size is restored, probably a Wayland limit |
 
 ¹ Checked at a40b875, before the last changes to `Filesystem` paths, InAppBrowser links and `schedule.on`.
 
