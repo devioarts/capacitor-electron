@@ -1,0 +1,82 @@
+// Adapts @devioarts/electron's project-root templates (electron.config.ts,
+// electron-builder.config.ts) and the root package.json to a Capacitor project.
+import * as fs from 'fs';
+import * as path from 'path';
+import type { AppMeta } from './metadata.js';
+
+const MAIN_ENTRY = 'dist-electron/main.cjs';
+
+function replaceAll(source: string, replacements: Array<[string, string]>, file: string): string {
+  let result = source;
+  for (const [from, to] of replacements) {
+    if (!result.includes(from)) {
+      throw new Error(`${file}: expected "${from}" not found — @devioarts/electron's template may have changed.`);
+    }
+    result = result.replace(from, () => to);
+  }
+  return result;
+}
+
+/** Web dir relative to the project root, with forward slashes, as both templates expect it. */
+function normalizeWebDir(webDir: string): string {
+  return path.posix.normalize(webDir.replace(/\\/g, '/')).replace(/\/$/, '');
+}
+
+export function adaptElectronConfig(source: string, meta: AppMeta): string {
+  return replaceAll(source, [
+    [`appId: 'com.example.app'`, `appId: ${JSON.stringify(meta.appId)}`],
+    [`appName: 'My App'`, `appName: ${JSON.stringify(meta.appName)}`],
+    // Capacitor web builds use absolute asset paths, which file:// cannot load.
+    [`loadMode: 'file',`, `loadMode: 'protocol',\n    protocol: { scheme: 'capacitor-electron' },`],
+    [`distDir: 'dist'`, `distDir: ${JSON.stringify(normalizeWebDir(meta.webDir))}`],
+  ], 'electron.config.ts');
+}
+
+export function adaptBuilderConfig(source: string, meta: AppMeta): string {
+  return replaceAll(source, [
+    [`'dist/**/*',`, [
+      `${JSON.stringify(`${normalizeWebDir(meta.webDir)}/**/*`)},`,
+      `    // Plugins read their capacitor.config sections from this file at runtime.`,
+      `    { from: 'electron', to: '.', filter: ['capacitor.config.json'] },`,
+    ].join('\n')],
+  ], 'electron-builder.config.ts');
+}
+
+/** Writes both adapted configs into the project root; returns the names written. */
+export function writeProjectConfigs(
+  pkgTemplates: string,
+  root: string,
+  meta: AppMeta,
+  overwrite: boolean,
+): string[] {
+  const written: string[] = [];
+  for (const [name, adapt] of [
+    ['electron.config.ts', adaptElectronConfig],
+    ['electron-builder.config.ts', adaptBuilderConfig],
+  ] as const) {
+    const dest = path.join(root, name);
+    if (!overwrite && fs.existsSync(dest)) continue;
+    fs.writeFileSync(dest, adapt(fs.readFileSync(path.join(pkgTemplates, name), 'utf-8'), meta));
+    written.push(name);
+  }
+  return written;
+}
+
+/**
+ * electron-builder starts the packaged app from the root package.json's `main`.
+ * A `main` that points to an existing file belongs to the user and is kept.
+ */
+export function ensureMainField(root: string): void {
+  const pkgPath = path.join(root, 'package.json');
+  if (!fs.existsSync(pkgPath)) return;
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as Record<string, unknown>;
+  const main = pkg['main'];
+  if (main === MAIN_ENTRY) return;
+  if (typeof main === 'string' && main && fs.existsSync(path.join(root, main))) {
+    console.warn(`[cap-electron] package.json "main" is "${main}" — set it to "${MAIN_ENTRY}" before running cap-electron build.`);
+    return;
+  }
+  pkg['main'] = MAIN_ENTRY;
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  console.log(`[cap-electron] Set "main": "${MAIN_ENTRY}" in package.json`);
+}

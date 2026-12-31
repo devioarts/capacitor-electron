@@ -220,7 +220,8 @@ function launchElectron(restart = false): void {
     ? '[cap-electron] Restarting Electron...'
     : '[cap-electron] Launching Electron...'
   );
-  electronProc = spawnGroup(process.execPath, [electronCli, 'dist/main.cjs'], electronDir);
+  // From the project root: electron.config.ts paths (icon, splash, tray) are relative to it.
+  electronProc = spawnGroup(process.execPath, [electronCli, path.join(electronDir, 'dist', 'main.cjs')], capacitorRoot);
   electronProc.on('exit', (code) => {
     if (intentionalRestart) {
       intentionalRestart = false;

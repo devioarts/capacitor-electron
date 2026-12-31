@@ -12,9 +12,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
-import { syncElectronPackageMetadata } from './metadata.js';
+import { readAppMeta, syncElectronPackageMetadata } from './metadata.js';
 import { findPackageRoot } from './dae-resolve.js';
 import { sourceAndInjectMainPreload } from './main-preload-inject.js';
+import { readCapacitorConfig } from './capacitor-config.js';
+import { ensureMainField, writeProjectConfigs } from './project-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -26,7 +28,7 @@ const capacitorRoot = process.env['CAPACITOR_ROOT_DIR']
 const electronDir = path.join(capacitorRoot, 'electron');
 const includeAll = process.argv.includes('--all');
 
-function main(): void {
+async function main(): Promise<void> {
   if (!fs.existsSync(electronDir)) {
     console.error('[cap-electron] electron/ not found — run: npx cap-electron add');
     process.exit(1);
@@ -79,8 +81,13 @@ function main(): void {
 
     if (includeAll) {
       if (pkgTemplates) {
-        updated += copyOverwrite(path.join(pkgTemplates, 'electron.config.ts'), path.join(capacitorRoot, 'electron.config.ts'));
-        updated += copyOverwrite(path.join(pkgTemplates, 'electron-builder.config.ts'), path.join(capacitorRoot, 'electron-builder.config.ts'));
+        const capacitorConfig = await readCapacitorConfig(capacitorRoot);
+        if (capacitorConfig) process.env['CAPACITOR_CONFIG'] = JSON.stringify(capacitorConfig);
+        for (const name of writeProjectConfigs(pkgTemplates, capacitorRoot, readAppMeta(capacitorRoot), true)) {
+          console.log(`  updated  ${name}`);
+          updated++;
+        }
+        ensureMainField(capacitorRoot);
         updated += copyOverwrite(path.join(pkgTemplates, 'tsconfig.json'), path.join(capacitorRoot, 'tsconfig.electron.json'));
       }
 
@@ -165,7 +172,7 @@ function mergePackageJson(templatePkgPath: string, existingPkgPath: string): boo
 }
 
 try {
-  main();
+  await main();
 } catch (e) {
   console.error(`[cap-electron] Unexpected error: ${e instanceof Error ? e.message : String(e)}`);
   process.exit(1);

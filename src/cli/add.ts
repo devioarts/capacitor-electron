@@ -18,6 +18,8 @@ import {
 } from './metadata.js';
 import { findPackageRoot } from './dae-resolve.js';
 import { sourceAndInjectMainPreload } from './main-preload-inject.js';
+import { readCapacitorConfig } from './capacitor-config.js';
+import { ensureMainField, writeProjectConfigs } from './project-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -51,6 +53,10 @@ try {
   process.exit(1);
 }
 
+// Resolve the config once with Capacitor's own loader; readAppMeta() and update.js
+// below pick it up from the environment.
+const capacitorConfig = await readCapacitorConfig(capacitorRoot);
+if (capacitorConfig) process.env['CAPACITOR_CONFIG'] = JSON.stringify(capacitorConfig);
 const metadata = collectElectronPackageMetadata(capacitorRoot);
 
 for (const pkgFile of [
@@ -104,8 +110,9 @@ console.log('\n[cap-electron] Done — electron/ added.');
 // Capacitor plugin bridge in electron/capacitor-plugins/), electron.config.ts,
 // and electron-builder.config.ts are sourced directly from the now-installed
 // package instead of a second copy in this repo — main.ts/preload.ts get
-// Capacitor's marker-based injections applied (see main-preload-inject.ts),
-// everything else is copied unmodified. Only runs once electron/node_modules exists.
+// Capacitor's marker-based injections applied (see main-preload-inject.ts), the two
+// configs get the project's identity (see project-config.ts), the rest is unmodified.
+// Only runs once electron/node_modules exists.
 function sourceFromInstalledElectronPackage(): void {
   const pkgRoot = findPackageRoot(electronDir, '@devioarts/electron');
   if (!pkgRoot) {
@@ -122,8 +129,13 @@ function sourceFromInstalledElectronPackage(): void {
   console.log('[cap-electron] Created electron/main.ts, electron/preload.ts (sourced + injected)');
   copyIfAbsent(path.join(pkgTemplates, 'electron', 'user'), path.join(electronDir, 'user'));
   copyIfAbsent(path.join(pkgTemplates, 'electron', 'plugins'), path.join(electronDir, 'plugins'));
-  copyIfAbsent(path.join(pkgTemplates, 'electron.config.ts'), path.join(capacitorRoot, 'electron.config.ts'));
-  copyIfAbsent(path.join(pkgTemplates, 'electron-builder.config.ts'), path.join(capacitorRoot, 'electron-builder.config.ts'));
+  for (const name of writeProjectConfigs(pkgTemplates, capacitorRoot, metadata.appMeta, false)) {
+    console.log(`[cap-electron] Created ${name}`);
+  }
+  if (metadata.appMeta.appId === 'com.example.app') {
+    console.warn('[cap-electron] No appId found in the Capacitor config — set appId and appName in electron.config.ts yourself.');
+  }
+  ensureMainField(capacitorRoot);
   // Renamed (not tsconfig.json) — the project root already has its own
   // tsconfig.json for the web app; this one only covers electron.config.ts/
   // electron-builder.config.ts/electron/**/*.ts for editors that pick up

@@ -4,6 +4,7 @@ import { join } from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   collectElectronPackageMetadata,
+  readAppMeta,
   syncElectronPackageMetadata,
 } from '../../src/cli/metadata.js';
 
@@ -80,6 +81,14 @@ describe('collectElectronPackageMetadata', () => {
         desktopName: 'tofik',
       },
     });
+  });
+});
+
+describe('readAppMeta', () => {
+  it('reads quoted values from a TypeScript config, including other quote characters', () => {
+    const root = tempProject();
+    writeFileSync(join(root, 'capacitor.config.ts'), `export default { appId: 'cz.example.shop', appName: "Bob's Shop", webDir: \`www\` };`);
+    expect(readAppMeta(root)).toEqual({ appId: 'cz.example.shop', appName: "Bob's Shop", webDir: 'www' });
   });
 });
 

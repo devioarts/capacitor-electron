@@ -17,6 +17,7 @@ import { createRequire } from 'module';
 import { execFileSync } from 'child_process';
 import { ensurePublicInit, ensureRootScriptTag } from './electron-init.js';
 import { findDaeCli } from './dae-resolve.js';
+import { readCapacitorConfig } from './capacitor-config.js';
 import {
   type PluginEntry,
   assertPackageName,
@@ -172,7 +173,7 @@ async function main(): Promise<void> {
   // regenerated here.
 
   console.log('\nProcessing capacitor config...');
-  const cfg = await readCapacitorConfig();
+  const cfg = await readCapacitorConfig(capacitorRoot);
   if (cfg) {
     const filtered: Record<string, unknown> = {};
     if (cfg['appId'])            filtered['appId']            = cfg['appId'];
@@ -239,28 +240,3 @@ main()
     console.error(`\x1b[1;31m✖ update electron failed in ${elapsed}ms: ${e instanceof Error ? e.message : String(e)}\x1b[0m`);
     process.exit(1);
   });
-
-// ── Config helpers ────────────────────────────────────────────────────────────
-
-async function readCapacitorConfig(): Promise<Record<string, unknown> | null> {
-  if (process.env['CAPACITOR_CONFIG']) {
-    try { return JSON.parse(process.env['CAPACITOR_CONFIG']) as Record<string, unknown>; } catch { /* fall through */ }
-  }
-
-  try {
-    const { loadConfig } = depRequire('@capacitor/cli/dist/config.js') as {
-      loadConfig: () => Promise<{ app?: { extConfig?: Record<string, unknown> } }>;
-    };
-    const originalCwd = process.cwd();
-    try {
-      process.chdir(capacitorRoot);
-      const loaded = await loadConfig();
-      return loaded.app?.extConfig ?? null;
-    } finally {
-      process.chdir(originalCwd);
-    }
-  } catch (err) {
-    console.warn(`[cap-electron] Failed to load capacitor config with @capacitor/cli: ${err instanceof Error ? err.message : String(err)}`);
-    return null;
-  }
-}

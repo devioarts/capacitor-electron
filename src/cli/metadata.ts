@@ -48,9 +48,9 @@ export function readAppMeta(root: string): AppMeta {
     if (!fs.existsSync(cfgFile)) continue;
     try {
       const src = fs.readFileSync(cfgFile, 'utf-8');
-      const appId = src.match(/appId\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
-      const appName = src.match(/appName\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
-      const webDir = src.match(/webDir\s*:\s*['"`]([^'"`]+)['"`]/)?.[1];
+      const appId = src.match(/appId\s*:\s*(['"`])(.+?)\1/)?.[2];
+      const appName = src.match(/appName\s*:\s*(['"`])(.+?)\1/)?.[2];
+      const webDir = src.match(/webDir\s*:\s*(['"`])(.+?)\1/)?.[2];
       if (appId || appName || webDir) {
         return { appName: appName ?? 'app', appId: appId ?? 'com.example.app', webDir: webDir ?? 'dist' };
       }
