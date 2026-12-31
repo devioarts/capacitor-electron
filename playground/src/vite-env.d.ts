@@ -1,2 +1,2 @@
-/// <reference types="@devioarts/capacitor-electron/globals" />
+/// <reference types="@devioarts/electron" />
 /// <reference types="vite/client" />

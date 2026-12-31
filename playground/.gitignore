@@ -16,6 +16,9 @@ dist-ssr
 android
 ios
 electron/
+dist-electron/
+release/
+tsconfig.electron.json
 
 # Editor directories and files
 .vscode/*

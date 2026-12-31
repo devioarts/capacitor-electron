@@ -1,6 +1,6 @@
 // Playground page for exercising trusted app windows and untrusted external managed windows.
 import React, { useState } from "react";
-import type { ManagedWindowInfo } from "@devioarts/capacitor-electron";
+import type { ManagedWindowInfo } from "@devioarts/electron";
 import { AutomatedTestNote } from "../components/AutomatedTestNote.tsx";
 import { Button } from "../components/Button.tsx";
 import { Input, Label } from "../components/Input.tsx";

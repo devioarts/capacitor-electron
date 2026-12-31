@@ -1,6 +1,6 @@
 // Playground page for exercising the optional electron-updater bridge.
 import React, { useEffect } from "react";
-import type { ElectronBridge, UpdaterEventName } from "@devioarts/capacitor-electron";
+import type { ElectronBridge, UpdaterEventName } from "@devioarts/electron";
 import { Button } from "../components/Button.tsx";
 import { useLogger } from "../components/logger-context";
 

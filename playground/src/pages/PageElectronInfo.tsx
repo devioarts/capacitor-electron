@@ -1,6 +1,6 @@
 // Playground page for inspecting the Electron bridge and main-process error events.
 import React, { useEffect, useState } from "react";
-import type { ElectronBridge } from "@devioarts/capacitor-electron";
+import type { ElectronBridge } from "@devioarts/electron";
 import { AutomatedTestNote } from "../components/AutomatedTestNote.tsx";
 import { Button } from "../components/Button.tsx";
 import { useLogger } from "../components/logger-context";

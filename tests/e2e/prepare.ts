@@ -1,81 +1,47 @@
-import { execFileSync } from 'child_process';
-import { existsSync } from 'fs';
+import { spawn } from 'child_process';
+import { once } from 'events';
+import { existsSync, rmSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { startLocalRegistry } from '../local-registry.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const playgroundRoot = join(repoRoot, 'playground');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
-run(npm, ['run', 'build'], repoRoot);
+await run(npm, ['run', 'build'], repoRoot);
 
 if (!existsSync(join(playgroundRoot, 'node_modules'))) {
-  run(npm, ['ci'], playgroundRoot);
+  await run(npm, ['ci'], playgroundRoot);
 }
 
-if (!existsSync(join(playgroundRoot, 'electron', 'package.json'))) {
-  run(npx, ['cap-electron', 'add'], playgroundRoot);
+await run(npm, ['run', 'build'], playgroundRoot);
+
+const registry = await startLocalRegistry();
+try {
+  const electronDir = join(playgroundRoot, 'electron');
+  if (!existsSync(join(electronDir, 'package.json'))) {
+    await run(npx, ['cap-electron', 'add'], playgroundRoot, registry.env);
+  } else {
+    // Drop the previous run's packed copies so the current sources get tested.
+    for (const stale of ['package-lock.json', 'node_modules/.package-lock.json', 'node_modules/@devioarts']) {
+      rmSync(join(electronDir, stale), { recursive: true, force: true });
+    }
+    await run(npm, ['install'], electronDir, registry.env);
+    await run(npx, ['cap-electron', 'upgrade'], playgroundRoot);
+  }
+} finally {
+  registry.close();
 }
 
-run(npx, ['cap-electron', 'upgrade'], playgroundRoot);
-run(npm, ['run', 'build:vite'], playgroundRoot);
-run(npx, ['cap-electron', 'sync', '--all'], playgroundRoot, {
-  CAPACITOR_CONFIG: JSON.stringify(e2eCapacitorConfig()),
-});
-run(npx, ['cap-electron', 'prepare'], playgroundRoot);
+await run(npx, ['cap-electron', 'sync', '--all'], playgroundRoot);
+await run(npx, ['cap-electron', 'prepare'], playgroundRoot);
 
-function e2eCapacitorConfig(): Record<string, unknown> {
-  return {
-    appId: 'com.devioarts.example.electron',
-    appName: 'CapacitorJS Playground',
-    webDir: 'dist',
-    plugins: {
-      Electron: {
-        dev: {
-          url: 'http://localhost:5173',
-          openDevTools: false,
-        },
-        app: {
-          deepLinkingScheme: 'capelectron',
-          appLauncherSchemes: ['capelectron'],
-        },
-        browserWindow: {
-          width: 1200,
-          height: 800,
-          center: true,
-          icon: '/public/assets/icon.png',
-        },
-        security: {
-          csp: false,
-        },
-        ui: {
-          appMenu: {
-            enabled: true,
-            editMenu: false,
-            viewMenu: true,
-          },
-          contextMenu: {
-            enabled: true,
-          },
-          dockMenu: {
-            enabled: true,
-          },
-          trayMenu: {
-            enabled: false,
-            minimizeToTray: false,
-          },
-        },
-      },
-    },
-  };
-}
-
-function run(command: string, args: string[], cwd: string, env: Record<string, string> = {}): void {
+// Asynchronous, because the registry above serves npm from this same process.
+async function run(command: string, args: string[], cwd: string, env: Record<string, string> = {}): Promise<void> {
   console.log(`[e2e:prepare] ${command} ${args.join(' ')}`);
-  execFileSync(command, args, {
-    cwd,
-    env: { ...process.env, ...env },
-    stdio: 'inherit',
-  });
+  const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: 'inherit' });
+  const [code] = await once(child, 'exit') as [number | null];
+  if (code !== 0) throw new Error(`${command} ${args.join(' ')} failed with exit code ${code}`);
 }

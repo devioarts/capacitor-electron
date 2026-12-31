@@ -36,7 +36,7 @@ export const PageDeepLink: React.FC = () => {
       <section className="space-y-2">
         <p className="text-sm font-semibold text-slate-700">Scheme</p>
         <p className="text-xs text-slate-500">
-          Must match <code>app.deepLinkingScheme</code> in <code>capacitor.config.ts</code>.
+          Must match <code>app.deepLinkingScheme</code> in <code>electron.config.ts</code>.
         </p>
         <Label label="Scheme">
           <Input

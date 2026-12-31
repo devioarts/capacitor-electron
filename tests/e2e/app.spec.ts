@@ -10,7 +10,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ELECTRON_MAIN = path.join(__dirname, '../../playground/electron/dist/main.cjs');
-const ELECTRON_CWD  = path.join(__dirname, '../../playground/electron');
+const ELECTRON_CWD  = path.join(__dirname, '../../playground');
 const DEV_SERVER_URL = 'http://localhost:5173';
 
 type CapElectronBridge = {

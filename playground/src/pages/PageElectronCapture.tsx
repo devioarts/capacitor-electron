@@ -1,6 +1,6 @@
 // Playground page for exercising Electron desktop capture source enumeration.
 import React, { useState } from "react";
-import type { DesktopCaptureSource } from "@devioarts/capacitor-electron";
+import type { DesktopCaptureSource } from "@devioarts/electron";
 import { Button } from "../components/Button.tsx";
 import { Input, Label } from "../components/Input.tsx";
 import { useLogger } from "../components/logger-context";

@@ -5,12 +5,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "npm run build:vite && npm run build:electron",
-    "build:vite": "tsc -b && vite build",
-    "build:electron": "npx cap-electron prepare",
-
+    "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "copy": "npx cap copy",
@@ -19,10 +17,10 @@
     "open-android": "npx cap open android",
     "open-electron": "npx cap-electron open",
 
-    "electron:dist": "npm run build && npx cap-electron sync && cd electron && npm run dist",
-    "electron:dist:win": "npm run build && npx cap-electron sync && cd electron && npm run dist:win",
-    "electron:dist:mac": "npm run build && npx cap-electron sync && cd electron && npm run dist:mac",
-    "electron:dist:lnx": "npm run build && npx cap-electron sync && cd electron && npm run dist:linux",
+    "electron:dist": "npx cap-electron sync && npx cap-electron build",
+    "electron:dist:win": "npx cap-electron sync && npx cap-electron build win",
+    "electron:dist:mac": "npx cap-electron sync && npx cap-electron build mac",
+    "electron:dist:lnx": "npx cap-electron sync && npx cap-electron build linux",
     "clean": "rm -rf dist node_modules"
   },
   "dependencies": {
