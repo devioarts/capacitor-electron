@@ -37,6 +37,6 @@
     "electron": "45.8.3",
     "electron-builder": "^26.18.0",
     "wait-on": "^9.5.1",
-    "typescript": "^5.8.0"
+    "typescript": "^7.1.2"
   }
 }

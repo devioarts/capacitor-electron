@@ -11,7 +11,7 @@
     "build:vite": "tsc -b && vite build",
     "build:electron": "npx cap-electron prepare",
 
-    "lint": "eslint .",
+    "lint": "oxlint",
     "preview": "vite preview",
     "copy": "npx cap copy",
     "sync": "npx cap sync",
@@ -54,7 +54,6 @@
     "@capacitor/cli": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
     "@devioarts/capacitor-electron": "file:..",
-    "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -62,12 +61,8 @@
     "electron": "45.8.3",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "eslint": "^10.6.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.3",
-    "globals": "^17.7.0",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.63.0",
+    "oxlint": "^1.100.0",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
 }

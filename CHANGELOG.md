@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `safeStorage.encryptString()`, `decryptString()`, and `isEncryptionAvailable()` are deprecated and removed in Electron 46; use the async variants in your own code. `window.Electron.secureStorage` already does and still reads existing values.
   - Sandboxed preload scripts no longer have `Buffer`, `setImmediate`, or `require('events' | 'timers' | 'url')`.
   - Badge counts and window progress bars have no effect on Linux.
+- Generated projects use TypeScript 7 in `electron/package.json` (previously 5). `cap-electron upgrade --all` updates existing projects too; TypeScript 7 no longer has the classic compiler API, so tools in `electron/` that import `typescript` need a version that supports it.
 - **Rearchitected as a thin Capacitor adapter over [`@devioarts/electron`](https://github.com/devioarts/electron)**, a new standalone Electron toolkit package. All 27 generic Electron desktop modules previously implemented in `src/template-electron/src/system/static/electron-api/*` (tray, menu, shortcuts, CSP, deep-links, custom protocol, updater, window-state, secure-storage, power-monitor, downloads, print, desktop-capture, auto-launch, native-theme, external-commands, managed windows, session, dialogs, screen, and more) are deleted from this package entirely and now come from `@devioarts/electron`'s `createElectronApp()`/`createElectronBridge()`.
 - `window.Electron.*` is now built by `@devioarts/electron` itself. The property names, method signatures, and TypeScript types are **not** guaranteed to match the pre-1.0 shape 1:1 — review `@devioarts/electron`'s own docs when upgrading and update any renderer code calling `window.Electron.*` directly.
 - **Electron's own configuration moved out of `capacitor.config.ts` into a plain `electron.config.ts`** at the project root — the same `ElectronConfig` shape a standalone `@devioarts/electron` project uses, imported directly by `electron/main.ts` at build time (no more generated JSON round-trip for it). `capacitor.config.ts` keeps only `appId`/`appName`/`webDir` plus other plugins' declared `configSections`. Two Capacitor-only fields (`capacitorPlugins.preferences`, `app.protocol.capacitorFileAccess`) are added to `ElectronConfig` via TypeScript declaration merging, not a separate config surface.
@@ -28,6 +29,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `@devioarts/capacitor-electron/globals` is removed. `window.Electron` typings now come from `@devioarts/electron`'s own ambient declarations; `cap-electron sync` now injects `/// <reference types="@devioarts/electron" />` instead.
 - Added `./main` and `./preload` package exports: `bootstrapAppIdentity`, `setCapacitorRuntimeConfig`/`getCapacitorRuntimeConfig`, `createCapacitorProtocolFileResolver`, `createCapacitorPreloadBridge`, plus the Capacitor plugin-IPC helpers (`registerPlugin`, `emitPluginEvent`, `getMainWindow`, ...).
 - `electron/package.json` now depends on `@devioarts/electron` in addition to `@devioarts/capacitor-electron`.
+
+### Changed
+- Updated the development toolchain to TypeScript 7 and Vitest 5, replaced ESLint with Oxlint, and refreshed all other dependencies.
 
 ### Added
 - Capacitor 9 support; Capacitor 8 keeps working (`@capacitor/cli` peer range stays `>=8.0.0`). The playground and tests now use Capacitor 9.

@@ -80,7 +80,8 @@ async function launchApp(): Promise<ElectronApplication> {
   // does not conflict with a developer's live `cap-electron run` session.
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-e2e-'));
   const app = await electron.launch({
-    args: [ELECTRON_MAIN, `--user-data-dir=${userData}`],
+    // The mock keychain keeps safeStorage from prompting for the developer's real one.
+    args: [ELECTRON_MAIN, `--user-data-dir=${userData}`, '--use-mock-keychain'],
     cwd: ELECTRON_CWD,
     env: { ...process.env, NODE_ENV: 'test' },
   });

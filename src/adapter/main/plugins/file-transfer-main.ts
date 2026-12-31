@@ -21,7 +21,7 @@ function appendParams(rawUrl: string, params: unknown): string {
       } else if (value !== undefined && value !== null) {
         // Capacitor's FileTransfer `params` values are documented as primitives;
         // a caller passing an object here is a caller error, not something to guard.
-        // eslint-disable-next-line @typescript-eslint/no-base-to-string
+        // oxlint-disable-next-line typescript/no-base-to-string
         url.searchParams.set(key, String(value));
       }
     }
