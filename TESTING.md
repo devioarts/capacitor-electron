@@ -47,14 +47,15 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 
 | Check | macOS (Apple Silicon) | Windows 11 ARM (VM) | Ubuntu 26.04 ARM (VM) |
 |---|---|---|---|
-| Unit, integration and E2E tests | ✅ 273 / 20 / 23 | 🧪 | 🧪 |
+| Unit, integration and E2E tests | ✅ 274 / 20 / 23 ³ | 🧪 | 🧪 |
 | Packaged app installs and starts | ✅ Capacitor 8 and 9, unpacked app ¹ | ✅ | ✅ |
 | SQLite, Preferences, secure storage and files after a restart | ✅ ¹ | ✅ | ✅ |
 | Conversion from 0.3 with data | ✅ ¹ | ✅ | ✅ |
 | `cap-electron kill` | ✅ integration test | ✅ | ✅ |
 | `Filesystem` limits, `schedule.on` rejected | ✅ unit tests | ✅ | ✅ |
-| Notifications with buttons | ✅ earlier commit | ⚠️ each press reported twice; fixed in 11bf145, not tested again | ✅ |
-| Text reply in a notification | ✅ earlier commit | ⚠️ same as buttons | — |
+| Notifications with buttons | ✅ earlier commit | ✅ once per press ² | ✅ |
+| Text reply in a notification | ✅ earlier commit | ✅ once with the entered text ² | — |
+| Click on the notification body | 🧪 | ✅ once ² | 🧪 |
 | Tray, badge count and progress on the icon | 🧪 not repeated for 1.0 | ✅ tray and progress; Electron has no badge count on Windows | ✅ |
 | Installer: clean install, update, reinstall, uninstall | 🧪 | ✅ arm64; x64 installs and starts on ARM | — |
 | `cap-electron run` from a path with a space | 🧪 | ✅ | 🧪 |
@@ -62,9 +63,18 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 
 ¹ Checked at a40b875, before the last changes to `Filesystem` paths, InAppBrowser links and `schedule.on`.
 
+² On 2026-12-31, the packaged playground (`11bf145` with `@devioarts/electron` `8460723`, Electron 45.8.3) passed all six checks on Windows 11 build 26200 in an ARM64 VM. Each action produced one event, with a further 3 seconds checked for duplicates.
+
+| API | Button | Reply | Body click |
+|---|---|---|---|
+| `LocalNotifications` | `ano` from Notification Center | `odpoved` with `inputValue` equal to `testln` | `tap` |
+| `window.Electron.notifications` | `action` with index 1 | `reply` with `testen` | `click` |
+
+³ On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 at `eea0474` with `@devioarts/electron` `46cc370`. The local Filesystem test checked the empty path with `resolveRemovablePath` directly, without calling `rmdir`.
+
 Not tested yet:
 
-- click on the body of a notification on Windows and Linux
+- click on the body of a notification on Linux
 - `dae run` on Windows
 - second start while the window is hidden in the tray
 - splash screen

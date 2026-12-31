@@ -314,7 +314,11 @@ describe('Filesystem.checkPermissions / requestPermissions', () => {
 });
 
 describe('directory roots', () => {
-  it.each([['rmdir', { path: '' }], ['rmdir', { path: '.' }], ['rename', { from: 'x/..', to: 'y' }]] as const)(
+  it('refuses an empty removal path in a mapped directory', async () => {
+    await expect(resolveRemovablePath('', 'DOCUMENTS')).rejects.toThrow('cannot be removed');
+  });
+
+  it.each([['rmdir', { path: '.' }], ['rename', { from: 'x/..', to: 'y' }]] as const)(
     '%s refuses the directory itself (%j)',
     async (method, opts) => {
       realFs.writeFileSync(path.join(tmpDir, 'keep.txt'), 'x');
