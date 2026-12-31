@@ -231,11 +231,20 @@ export const nativeImage = {
   ),
 };
 
-type NotifOpts = { title: string; body?: string; silent?: boolean };
+type NotifOpts = {
+  title: string;
+  body?: string;
+  silent?: boolean;
+  hasReply?: boolean;
+  replyPlaceholder?: string;
+  actions?: { type: string; text?: string }[];
+};
 type NotifEventMap = {
   show: () => void;
   click: () => void;
   failed: (_e: unknown, err: string) => void;
+  action: (details: { actionIndex: number }) => void;
+  reply: (details: { reply: string }) => void;
 };
 
 export class Notification {
@@ -243,13 +252,16 @@ export class Notification {
   title: string;
   body: string;
   private _listeners: Partial<NotifEventMap> = {};
-  constructor(opts: NotifOpts) {
+  constructor(public opts: NotifOpts) {
     this.title = opts.title;
     this.body = opts.body ?? '';
   }
   on<K extends keyof NotifEventMap>(event: K, fn: NotifEventMap[K]) {
     this._listeners[event] = fn;
     return this;
+  }
+  emit<K extends keyof NotifEventMap>(event: K, ...args: Parameters<NotifEventMap[K]>) {
+    (this._listeners[event] as ((...a: unknown[]) => void) | undefined)?.(...args);
   }
   show() {
     this._listeners.show?.();

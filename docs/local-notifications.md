@@ -113,6 +113,46 @@ Cancelling a pending notification removes it from the timer queue. Notifications
 
 ---
 
+## Action buttons and text replies
+
+Register the buttons once at startup, then reference them with `actionTypeId`:
+
+```typescript
+await LocalNotifications.registerActionTypes({
+  types: [
+    {
+      id: 'chat',
+      actions: [
+        { id: 'reply', title: 'Reply', input: true, inputPlaceholder: 'Message' },
+        { id: 'read', title: 'Mark as read' },
+        { id: 'open', title: 'Open', foreground: true },
+      ],
+    },
+  ],
+});
+
+await LocalNotifications.schedule({
+  notifications: [{ id: 5, title: 'Jana', body: 'Lunch?', actionTypeId: 'chat' }],
+});
+```
+
+Pressing a button fires `localNotificationActionPerformed` with that action's `id`; a text reply also carries `inputValue`. The window comes to the front only for actions with `foreground: true`, as on iOS.
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Buttons | Signed apps only | ✓ | Only if the desktop's notification server supports the `actions` capability; otherwise the notification shows without them |
+| Text reply (`input: true`) | ✓ | ✓ | Not supported by Electron; the action is left out |
+| `inputPlaceholder` | ✓ | ✓ | - |
+| Label of the reply button | "Reply", translated by the system | Always "Reply" | - |
+
+- On macOS, Electron also requires the alert style. Add it to `electron-builder.config.ts`: `mac: { extendInfo: { NSUserNotificationAlertStyle: 'alert' } }`. The user can still change the style in System Settings.
+- A notification has one reply field: the first action with `input: true` is used and any others are left out. Its `title` and `inputButtonTitle` are not shown, because Electron does not let apps name that button.
+- Electron's documentation calls buttons and the reply field incompatible on macOS. If an action has to be available everywhere, do not combine it with `input: true`.
+- `destructive`, `requiresAuthentication` and the `ios*` options have no effect, so dismissing a notification does not fire an event.
+- Registered types are kept in memory. Buttons work while the app is running; pressing one on a notification left over from a previous run does not fire the event.
+
+---
+
 ## Events
 
 ### `localNotificationReceived`
@@ -127,12 +167,12 @@ await LocalNotifications.addListener('localNotificationReceived', (notification)
 
 ### `localNotificationActionPerformed`
 
-Fires when the user clicks a notification. The main window is focused automatically before this event fires.
+Fires when the user clicks a notification, presses one of its buttons, or sends a text reply. A click on the notification itself focuses the main window before this event fires.
 
 ```typescript
-await LocalNotifications.addListener('localNotificationActionPerformed', ({ notification, actionId }) => {
-  // actionId is always 'tap' on Electron
-  console.log('Clicked notification:', notification.id);
+await LocalNotifications.addListener('localNotificationActionPerformed', ({ notification, actionId, inputValue }) => {
+  // actionId is 'tap' for a click on the notification itself, otherwise the id of the action
+  console.log('Notification:', notification.id, actionId, inputValue);
 });
 ```
 
@@ -152,7 +192,7 @@ await LocalNotifications.addListener('localNotificationActionPerformed', ({ noti
 | `removeDeliveredNotifications()` | ✓ | Removes from in-memory list only |
 | `removeDeliveredNotificationsById()` | ✓ | Removes from in-memory list only |
 | `removeAllDeliveredNotifications()` | ✓ | Clears in-memory list |
-| `registerActionTypes()` | stub | No-op — action buttons not supported |
+| `registerActionTypes()` | ✓ | Buttons and text reply, see [Action buttons and text replies](#action-buttons-and-text-replies) |
 | `checkPermissions()` | ✓ | Always returns `granted` |
 | `requestPermissions()` | ✓ | Always returns `granted` |
 | `checkExactNotificationSetting()` | stub | Android-only — returns `granted` |
@@ -194,7 +234,7 @@ Works. Icon is not supported.
 | Persistent pending / delivered lists | Not supported | State is in-memory and is lost on restart |
 | Custom notification sound | Not supported | Electron exposes only `silent: true/false`, not a sound file path |
 | Notification icon override | Not supported on macOS | macOS always shows the app icon |
-| Action buttons (reply, custom) | Not supported | Requires platform-specific notification extensions |
+| Text reply on Linux | Not supported | Electron offers it only on macOS and Windows |
 | Attachments | Not supported | iOS-only feature |
 | `channelId` / channels | No-op | Android-only concept |
 | `smallIcon`, `iconColor`, `largeIcon` | No-op | Android-only fields |

@@ -43,6 +43,7 @@ Official API references:
 | `FileTransfer.downloadFile()` / `uploadFile()` | Yes | Yes | Yes | Uses Node.js streams and `fetch`; progress is emitted from the main process. |
 | `FileViewer` open/preview methods | Yes | Yes | Yes | Uses OS file associations via Electron `shell`. |
 | `LocalNotifications.schedule()` | Partial | Partial | Partial | Uses Electron `Notification`; delivery is not persisted across restarts. |
+| `LocalNotifications.registerActionTypes()` | Partial | Partial | Partial | Buttons need a signed app on macOS and a notification server with `actions` on Linux; text reply works on macOS and Windows only. |
 | `LocalNotifications` Android channel/exact-alarm methods | Stub | Stub | Stub | Present for API compatibility only. |
 | `Network.getStatus()` / `networkStatusChange` | Yes | Yes | Yes | Uses Chromium online status; connection type is `unknown` when online. |
 | `Preferences` methods | Yes | Yes | Yes | Stored in a JSON file under Electron `userData`. |

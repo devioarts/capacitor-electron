@@ -295,3 +295,77 @@ describe('getDeliveredNotifications + removeDeliveredNotifications', () => {
     expect(notifications).toHaveLength(0);
   });
 });
+
+// ── registerActionTypes ───────────────────────────────────────────────────────
+
+describe('registerActionTypes', () => {
+  const platform = process.platform;
+  const setPlatform = (value: string): void => { Object.defineProperty(process, 'platform', { value }); };
+  const send = vi.fn();
+  const win = {
+    isDestroyed: () => false, isMinimized: () => false, show: vi.fn(), focus: vi.fn(), webContents: { send },
+  };
+
+  beforeEach(() => {
+    setPlatform('darwin');
+    send.mockClear();
+    win.focus.mockClear();
+    vi.spyOn(ElectronMock.BrowserWindow, 'getAllWindows').mockReturnValue([win] as never);
+  });
+  afterEach(() => setPlatform(platform));
+
+  const showChat = async (): Promise<ElectronMock.Notification> => {
+    const ln = new LocalNotifications();
+    await ln.registerActionTypes({
+      types: [{
+        id: 'chat',
+        actions: [
+          { id: 'read', title: 'Mark as read' },
+          { id: 'reply', title: 'Reply', input: true, inputPlaceholder: 'Message' },
+          { id: 'open', title: 'Open', foreground: true },
+        ],
+      }],
+    });
+    await ln.schedule({ notifications: [{ id: 7, title: 'Hi', actionTypeId: 'chat' }] });
+    return showSpy.mock.contexts.at(-1) as ElectronMock.Notification;
+  };
+  const performed = () => send.mock.calls
+    .filter(([channel]) => channel === 'event-LocalNotifications-localNotificationActionPerformed')
+    .map(([, data]) => data);
+
+  it('shows buttons and the reply field, and reports each by its action id', async () => {
+    const notif = await showChat();
+    expect(notif.opts).toMatchObject({
+      hasReply: true,
+      replyPlaceholder: 'Message',
+      actions: [{ type: 'button', text: 'Mark as read' }, { type: 'button', text: 'Open' }],
+    });
+
+    notif.emit('action', { actionIndex: 0 });
+    expect(win.focus).not.toHaveBeenCalled();
+    notif.emit('reply', { reply: 'On my way' });
+    expect(win.focus).not.toHaveBeenCalled();
+    notif.emit('action', { actionIndex: 1 });
+    expect(win.focus).toHaveBeenCalledTimes(1);
+
+    const notification = expect.objectContaining({ id: 7 });
+    expect(performed()).toEqual([
+      { notification, actionId: 'read', inputValue: undefined },
+      { notification, actionId: 'reply', inputValue: 'On my way' },
+      { notification, actionId: 'open', inputValue: undefined },
+    ]);
+  });
+
+  it('leaves the text input action out on Linux', async () => {
+    setPlatform('linux');
+    const { opts } = await showChat();
+    expect(opts.hasReply).toBe(false);
+    expect(opts.actions).toHaveLength(2);
+  });
+
+  it('shows no buttons for an unknown action type', async () => {
+    await new LocalNotifications().schedule({ notifications: [{ id: 8, title: 'Hi', actionTypeId: 'nope' }] });
+    const { opts } = showSpy.mock.contexts.at(-1) as ElectronMock.Notification;
+    expect(opts).toMatchObject({ hasReply: false, actions: [] });
+  });
+});

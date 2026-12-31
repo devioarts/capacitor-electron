@@ -19,6 +19,7 @@ const config: Configuration = {
   mac: {
     target: ['dmg'],
     icon: 'public/assets/icon.png',
+    extendInfo: { NSUserNotificationAlertStyle: 'alert' },
   },
   win: {
     target: ['nsis'],

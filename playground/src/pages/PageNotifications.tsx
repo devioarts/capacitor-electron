@@ -272,7 +272,16 @@ export const PageNotifications: React.FC = () => {
           </Button>
           <Button type="neutral" onClick={async () => {
             try {
-              await LocalNotifications.registerActionTypes({ types: [{ id: actionTypeId, actions: [] }] });
+              await LocalNotifications.registerActionTypes({
+                types: [{
+                  id: actionTypeId,
+                  actions: [
+                    { id: "reply", title: "Reply", input: true, inputPlaceholder: "Message" },
+                    { id: "read", title: "Mark as read" },
+                    { id: "open", title: "Open", foreground: true },
+                  ],
+                }],
+              });
               log.info("Notifications", "registerActionTypes", { actionTypeId });
             } catch (e) { log.error("Notifications", "registerActionTypes", e); }
           }}>

@@ -19,6 +19,14 @@ interface NotifSchema {
   actionTypeId?: string;
 }
 
+interface Action {
+  id: string;
+  title: string;
+  foreground?: boolean;
+  input?: boolean;
+  inputPlaceholder?: string;
+}
+
 type TimerHandle = { cancel: () => void };
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -27,6 +35,9 @@ const timers    = new Map<number, TimerHandle>();
 const pending   = new Map<number, NotifSchema>();
 const delivered: NotifSchema[] = [];
 const MAX_DELIVERED = 200;
+const actionTypes = new Map<string, Action[]>();
+// Electron holds Notification objects weakly: once collected, their clicks and buttons do nothing.
+const shown = new Set<Notification>();
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 const EVERY_MS: Record<string, number> = {
@@ -52,7 +63,29 @@ function focusMainWindow(): void {
 
 function fire(n: NotifSchema): void {
   if (!Notification.isSupported()) return;
-  const notif = new Notification({ title: n.title, body: n.body ?? '', silent: n.silent ?? false });
+  const actions = actionTypes.get(n.actionTypeId ?? '') ?? [];
+  // Electron has one reply field per notification, and none on Linux.
+  const reply = process.platform === 'linux' ? undefined : actions.find((a) => a.input);
+  const buttons = actions.filter((a) => !a.input);
+  const notif = new Notification({
+    title: n.title,
+    body: n.body ?? '',
+    silent: n.silent ?? false,
+    hasReply: !!reply,
+    replyPlaceholder: reply?.inputPlaceholder ?? '',
+    actions: buttons.map((a) => ({ type: 'button', text: a.title })),
+  });
+  const performed = (action: Action, inputValue?: string): void => {
+    if (action.foreground) focusMainWindow();
+    emitPluginEvent('LocalNotifications', 'localNotificationActionPerformed', {
+      notification: n,
+      actionId: action.id,
+      inputValue,
+    });
+  };
+  shown.add(notif);
+  const [oldest] = shown;
+  if (oldest && shown.size > MAX_DELIVERED) shown.delete(oldest);
   notif.on('show', () => {
     delivered.push(n);
     if (delivered.length > MAX_DELIVERED) delivered.splice(0, delivered.length - MAX_DELIVERED);
@@ -69,6 +102,13 @@ function fire(n: NotifSchema): void {
       actionId: 'tap',
       inputValue: undefined,
     });
+  });
+  notif.on('action', ({ actionIndex }) => {
+    const action = buttons[actionIndex];
+    if (action) performed(action);
+  });
+  notif.on('reply', (event) => {
+    if (reply) performed(reply, event.reply);
   });
   notif.show();
 }
@@ -118,7 +158,9 @@ function scheduleLongTimeout(cb: () => void, delayMs: number): { cancel: () => v
  * Limitations:
  * - `schedule.on` (calendar-style scheduling) is not supported — Electron has no
  *   OS-level notification scheduler.
- * - Custom notification sounds and action buttons are not supported.
+ * - Custom notification sounds are not supported.
+ * - One text-input action per notification, and none on Linux; the system
+ *   labels its button. Action types are in-memory, so register them at startup.
  * - `schedule.every: 'month'` and `'year'` use fixed millisecond approximations
  *   (30 days and 365 days respectively) rather than calendar-aware intervals.
  * - Android-only methods (`createChannel`, `deleteChannel`, `listChannels`) are
@@ -128,6 +170,8 @@ export function resetNotificationsForTesting(): void {
   for (const id of [...timers.keys()]) cancelById(id);
   pending.clear();
   delivered.splice(0);
+  actionTypes.clear();
+  shown.clear();
 }
 
 export class LocalNotifications {
@@ -238,7 +282,11 @@ export class LocalNotifications {
     delivered.splice(0);
   }
 
-  async registerActionTypes(_opts: Record<string, unknown>): Promise<void> {}
+  async registerActionTypes(opts: Record<string, unknown>): Promise<void> {
+    for (const type of (opts['types'] as { id: string; actions?: Action[] }[] | undefined) ?? []) {
+      actionTypes.set(type.id, type.actions ?? []);
+    }
+  }
 
   async checkPermissions(): Promise<{ display: string }> {
     return { display: 'granted' };
