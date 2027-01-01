@@ -96,3 +96,29 @@ export function ensureMainField(root: string): void {
   fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   console.log(`[cap-electron] Set "main": "${MAIN_ENTRY}" in package.json`);
 }
+
+const SYNC_HOOK = 'capacitor:sync:after';
+const PACKAGE_DIR = 'node_modules/@devioarts/capacitor-electron';
+// Capacitor runs the hook after every platform; web is part of every plain `cap sync`, exactly once.
+// Does nothing when electron/ or the package is missing, so it can't break a mobile sync.
+const SYNC_HOOK_COMMAND = `node -e "const fs=require('fs'),cli='${PACKAGE_DIR}/dist/cli/index.js';if(process.env.CAPACITOR_PLATFORM_NAME==='web'&&fs.existsSync('electron')&&fs.existsSync(cli))process.exitCode=require('child_process').spawnSync(process.execPath,[cli,'sync'],{stdio:'inherit'}).status"`;
+
+/** Includes Electron in a plain `npx cap sync` if the project also has the name the Capacitor CLI looks for. */
+export function ensureSyncHook(root: string): void {
+  const pkgPath = path.join(root, 'package.json');
+  const alias = path.join(root, 'node_modules', '@capacitor-community', 'electron', 'package.json');
+  if (!fs.existsSync(pkgPath) || !fs.existsSync(alias) || !fs.existsSync(path.join(root, PACKAGE_DIR))) return;
+  // The original community package has the same folder.
+  if ((JSON.parse(fs.readFileSync(alias, 'utf-8')) as { name?: string }).name !== '@devioarts/capacitor-electron') return;
+
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { scripts?: Record<string, string> };
+  const existing = pkg.scripts?.[SYNC_HOOK];
+  if (existing === SYNC_HOOK_COMMAND) return;
+  if (existing !== undefined) {
+    console.warn(`[cap-electron] package.json already has a "${SYNC_HOOK}" script, so it was kept. To include Electron in "npx cap sync", also run this from it:\n${SYNC_HOOK_COMMAND}`);
+    return;
+  }
+  pkg.scripts = { ...pkg.scripts, [SYNC_HOOK]: SYNC_HOOK_COMMAND };
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  console.log(`[cap-electron] Added the "${SYNC_HOOK}" script to package.json, so "npx cap sync" includes Electron.`);
+}

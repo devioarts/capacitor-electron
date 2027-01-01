@@ -20,7 +20,7 @@ import {
 import { findPackageRoot } from './dae-resolve.js';
 import { sourceAndInjectMainPreload } from './main-preload-inject.js';
 import { readCapacitorConfig } from './capacitor-config.js';
-import { ensureMainField, writeElectronTsconfig, writeProjectConfigs } from './project-config.js';
+import { ensureMainField, ensureSyncHook, writeElectronTsconfig, writeProjectConfigs } from './project-config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -35,6 +35,7 @@ const electronDir = path.join(capacitorRoot, 'electron');
 
 if (fs.existsSync(electronDir)) {
   console.log('[cap-electron] Electron platform already exists, skipping.');
+  ensureSyncHook(capacitorRoot);
   process.exit(0);
 }
 
@@ -105,6 +106,8 @@ try {
 } catch {
   console.warn('[cap-electron] Copy skipped — run: npx cap-electron copy (after building the web app).');
 }
+
+ensureSyncHook(capacitorRoot);
 
 console.log('\n[cap-electron] Done — electron/ added.');
 

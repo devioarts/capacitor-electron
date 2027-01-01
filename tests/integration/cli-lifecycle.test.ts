@@ -303,6 +303,31 @@ describe('cap-electron CLI lifecycle', () => {
     expect(readJson(join(root, 'electron', 'capacitor.config.json')).appId).toBe('com.example.desktop');
     // electron/ has no packages here, so both stop at the first check of the run command.
     for (const command of ['run', 'open']) expect(cap(command, 'electron')).toContain('electron binary not found');
+
+    // Without the package's own name there is nothing the hook could run.
+    const pkgPath = join(root, 'package.json');
+    const scripts = () => readJson(pkgPath).scripts as Record<string, string>;
+    expect(scripts()).not.toHaveProperty('capacitor:sync:after');
+    mkdirSync(join(root, 'node_modules', '@devioarts'), { recursive: true });
+    symlinkSync(repoRoot, join(root, 'node_modules', '@devioarts', 'capacitor-electron'), 'junction');
+    cap('add', 'electron');
+    expect(scripts()).toMatchObject({ build: 'vite build', 'capacitor:sync:after': expect.stringContaining('capacitor-electron') as string });
+    const added = readFileSync(pkgPath, 'utf-8');
+    cap('add', 'electron');
+    expect(readFileSync(pkgPath, 'utf-8')).toBe(added);
+
+    expect(countOccurrences(cap('sync'), 'sync electron in')).toBe(1);
+    const hook = (platform: string) => spawnSync(scripts()['capacitor:sync:after'], {
+      cwd: root, encoding: 'utf-8', shell: true, env: { ...process.env, CAPACITOR_PLATFORM_NAME: platform },
+    });
+    for (const platform of ['ios', 'android']) expect(hook(platform)).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    rmSync(join(root, 'electron'), { recursive: true });
+    expect(hook('web')).toMatchObject({ status: 0, stdout: '', stderr: '' });
+
+    mkdirSync(join(root, 'electron'));
+    writeJson(pkgPath, { name: 'app', scripts: { 'capacitor:sync:after': 'echo mine' } });
+    expect(cap('add', 'electron')).toContain('so it was kept');
+    expect(scripts()['capacitor:sync:after']).toBe('echo mine');
   });
 
   it('copy still accepts a web dir outside the project root', () => {

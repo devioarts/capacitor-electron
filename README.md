@@ -82,7 +82,7 @@ Run the commands from the project root with `npx cap-electron <command>`.
 | `upgrade`, `restore` | Updates the system files after a new package version. Converts 0.3 projects. |
 | `upgrade --all` | Also refreshes `tsconfig.electron.json`, merges the template's dependencies and scripts into `electron/package.json`, and creates missing configuration files. |
 
-`add`, `copy`, `update`, `sync`, `run` and `open` also work as `npx cap <command> electron` if you [set it up](docs/getting-started.md#use-the-capacitor-cli). Plain `npx cap sync` leaves Electron out unless you add the script described there.
+`add`, `copy`, `update`, `sync`, `run` and `open` also work as `npx cap <command> electron` if you [set it up](docs/getting-started.md#use-the-capacitor-cli). `add` then also includes Electron in plain `npx cap sync`.
 
 `kill` matches processes whose command line contains the project path, and programs started from inside the project. Another Node tool started with that path ends too.
 

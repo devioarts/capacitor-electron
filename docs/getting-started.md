@@ -168,13 +168,14 @@ Without the extra package, the full name works as well: `npx cap add @devioarts/
 
 ### Include Electron in `npx cap sync`
 
-Without a platform, `npx cap sync` goes through iOS, Android and web only. To sync Electron with them, add this to `scripts` in the root `package.json`:
+Without a platform, `npx cap sync` goes through iOS, Android and web only. If both package names are installed, `add` therefore puts a `capacitor:sync:after` script into the root `package.json`, which also runs `cap-electron sync`. If you installed the second name later, run `npx cap add electron` again: it leaves the existing `electron/` alone and only adds the script.
 
-```json
-"capacitor:sync:after": "node -e \"process.env.CAPACITOR_PLATFORM_NAME==='web'&&require('child_process').execSync('npx cap-electron sync',{stdio:'inherit'})\""
-```
+- It runs once per `npx cap sync`, and also for `npx cap sync web`. `npx cap sync ios` and `npx cap sync android` stay without Electron.
+- It only copies and updates files. It never starts the app or the dev server.
+- It does nothing if `electron/` or the package is missing.
+- If you already have a `capacitor:sync:after` script, `add` keeps it and prints the command to add to yours.
 
-Capacitor runs the script after every platform. The condition limits it to one run, and `npx cap sync ios` stays without Electron. This works without the extra package.
+To stop including Electron, delete the script.
 
 ## Updating the package
 
