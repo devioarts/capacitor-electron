@@ -44,6 +44,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - `cap-electron upgrade` converts 0.3 projects: settings from `plugins.Electron` move to `electron.config.ts` and `electron-builder.config.ts`, old files move to `electron-0.3-backup/`, and installed apps keep their data. See [docs/upgrade-from-0.3.md](docs/upgrade-from-0.3.md).
+- The Capacitor CLI can run the platform: `npx cap add|copy|update|sync|run|open electron`, next to `npx cap-electron`. See [Use the Capacitor CLI](docs/getting-started.md#use-the-capacitor-cli).
 - `userDataName` in `electron.config.ts` sets the name of the app's data folder independently of `appName`.
 - Capacitor 9 support; Capacitor 8 keeps working (`@capacitor/cli` peer range stays `>=8.0.0`). The playground and tests now use Capacitor 9.
 - `LocalNotifications.registerActionTypes()` now shows action buttons and a text reply field, reported through `localNotificationActionPerformed`. See [docs/local-notifications.md](docs/local-notifications.md#action-buttons-and-text-replies) for what each system supports.

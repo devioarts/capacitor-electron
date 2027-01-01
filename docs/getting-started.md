@@ -139,6 +139,43 @@ The installers are in `release/`. Read [Packaging, signing and updates](packagin
 
 `cap-electron build` checks the result and fails if the built page doesn't load the script.
 
+## Use the Capacitor CLI
+
+`npx cap-electron` always works. If you prefer the same commands as for iOS and Android, also install the package under the name where the Capacitor CLI looks for Electron:
+
+```bash
+npm install --save-dev @capacitor-community/electron@npm:@devioarts/capacitor-electron
+```
+
+Keep `@devioarts/capacitor-electron` installed too, because `electron.config.ts` takes types from it. The original `@capacitor-community/electron` uses the same name, so the two can't be installed together. If your project has it, uninstall it and move its `electron/` folder away first.
+
+| Capacitor CLI | Same as |
+|---|---|
+| `npx cap add electron` | `npx cap-electron add` |
+| `npx cap sync electron` | `npx cap-electron sync` |
+| `npx cap copy electron` | `npx cap-electron copy` |
+| `npx cap update electron` | `npx cap-electron update` |
+| `npx cap run electron` | `npx cap-electron run` |
+| `npx cap open electron` | `npx cap-electron open` |
+
+What the Capacitor CLI can't do:
+
+- `npx cap build electron` is refused. Package with `npx cap-electron build`, and use `cap-electron` for the other commands too, such as `upgrade` and `kill`.
+- Options don't reach Electron. For example, `sync --all` works only with `cap-electron`.
+- In an Nx workspace it looks for the commands in the workspace's `package.json` and doesn't find them. Use `cap-electron`.
+
+Without the extra package, the full name works as well: `npx cap add @devioarts/capacitor-electron`.
+
+### Include Electron in `npx cap sync`
+
+Without a platform, `npx cap sync` goes through iOS, Android and web only. To sync Electron with them, add this to `scripts` in the root `package.json`:
+
+```json
+"capacitor:sync:after": "node -e \"process.env.CAPACITOR_PLATFORM_NAME==='web'&&require('child_process').execSync('npx cap-electron sync',{stdio:'inherit'})\""
+```
+
+Capacitor runs the script after every platform. The condition limits it to one run, and `npx cap sync ios` stays without Electron. This works without the extra package.
+
 ## Updating the package
 
 ```bash
@@ -147,6 +184,12 @@ npm install --save-dev @devioarts/capacitor-electron@latest
 
 ```bash
 npx cap-electron upgrade --all
+```
+
+If you [use the Capacitor CLI](#use-the-capacitor-cli), update its package at the same time, so that both names have the same version:
+
+```bash
+npm install --save-dev @capacitor-community/electron@npm:@devioarts/capacitor-electron@latest
 ```
 
 Then run `npm install` in `electron/`, because `--all` can change its dependencies. Your configuration files and `user/` folders are kept.

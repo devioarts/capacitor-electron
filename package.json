@@ -16,7 +16,8 @@
     "./preload": {
       "types": "./dist/adapter/preload/index.d.ts",
       "import": "./dist/adapter/preload/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "types": "./dist/shared/types.d.ts",
   "files": [
@@ -38,6 +39,11 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run typecheck && npm run build",
     "release": "npm publish --access public",
+    "capacitor:add": "node dist/cli/index.js add",
+    "capacitor:copy": "node dist/cli/index.js copy",
+    "capacitor:update": "node dist/cli/index.js update",
+    "capacitor:run": "node dist/cli/index.js run",
+    "capacitor:open": "node dist/cli/index.js open",
     "DISABLED_capacitor:sync:after": "cap-electron sync",
     "DISABLED_capacitor:copy:after": "cap-electron copy",
     "DISABLED_capacitor:update:after": "cap-electron update"

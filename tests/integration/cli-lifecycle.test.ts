@@ -282,6 +282,29 @@ describe('cap-electron CLI lifecycle', () => {
     },
   );
 
+  it('works as the electron platform of the Capacitor CLI', () => {
+    const root = tempProject();
+    installFakeElectronPlugin(root);
+    writeJson(join(root, 'capacitor.config.json'), capacitorConfig());
+    // As installed by the alias @capacitor-community/electron@npm:@devioarts/capacitor-electron.
+    mkdirSync(join(root, 'node_modules', '@capacitor-community'), { recursive: true });
+    symlinkSync(repoRoot, join(root, 'node_modules', '@capacitor-community', 'electron'), 'junction');
+    const cap = (...args: string[]) => {
+      const result = spawnSync(process.execPath, [join(repoRoot, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor'), ...args], {
+        cwd: root, encoding: 'utf-8', env: { ...process.env, CI: '1' },
+      });
+      return `${result.stdout}${result.stderr}`;
+    };
+
+    expect(cap('add', 'electron')).toContain('Electron platform already exists');
+    expect(cap('sync', 'electron')).toContain('update electron in');
+    expect(existsSync(join(root, 'electron', 'app', 'assets', 'app.txt'))).toBe(true);
+    expect(readFileSync(join(root, 'electron', 'capacitor-plugins', 'generated', 'main.ts'), 'utf-8')).toContain('ExampleDesktopPlugin');
+    expect(readJson(join(root, 'electron', 'capacitor.config.json')).appId).toBe('com.example.desktop');
+    // electron/ has no packages here, so both stop at the first check of the run command.
+    for (const command of ['run', 'open']) expect(cap(command, 'electron')).toContain('electron binary not found');
+  });
+
   it('copy still accepts a web dir outside the project root', () => {
     const root = tempProject();
     const web = join(tempProject(), 'www');

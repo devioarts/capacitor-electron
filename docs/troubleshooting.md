@@ -8,7 +8,7 @@ Start with the messages in the terminal running `npx cap-electron run` and in De
 
 **`npm install failed in electron/`.** `add` removes the unfinished folder. Fix the problem npm printed and run the command again.
 
-**`npx cap add electron` doesn't find the platform.** Use `npx cap-electron add`.
+**`npx cap add electron` does nothing or doesn't find the platform.** The Capacitor CLI needs [one more package name](getting-started.md#use-the-capacitor-cli). Without it, the CLI can find the `electron` package itself and end without a message. Or use `npx cap-electron add`.
 
 ## Starting the app
 

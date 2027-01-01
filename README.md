@@ -32,7 +32,7 @@ npx cap-electron add
 npx cap-electron run
 ```
 
-Use `npx cap-electron add`, not `npx cap add electron`: the Capacitor CLI finds only platforms from the `@capacitor` and `@capacitor-community` scopes.
+`npx cap add electron`, as with iOS and Android, works too after [one more install](docs/getting-started.md#use-the-capacitor-cli).
 
 [Getting started](docs/getting-started.md) explains each step, the created files and projects that don't use Vite.
 
@@ -82,7 +82,7 @@ Run the commands from the project root with `npx cap-electron <command>`.
 | `upgrade`, `restore` | Updates the system files after a new package version. Converts 0.3 projects. |
 | `upgrade --all` | Also refreshes `tsconfig.electron.json`, merges the template's dependencies and scripts into `electron/package.json`, and creates missing configuration files. |
 
-`npx cap sync` doesn't run `cap-electron sync`. Run both if you also build for mobile.
+`add`, `copy`, `update`, `sync`, `run` and `open` also work as `npx cap <command> electron` if you [set it up](docs/getting-started.md#use-the-capacitor-cli). Plain `npx cap sync` leaves Electron out unless you add the script described there.
 
 `kill` matches processes whose command line contains the project path, and programs started from inside the project. Another Node tool started with that path ends too.
 
