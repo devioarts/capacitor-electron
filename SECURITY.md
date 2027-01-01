@@ -6,8 +6,8 @@ This project is in early development. Security fixes are provided for the latest
 
 | Version | Supported |
 | ------- | --------- |
-| 0.3.x   | Yes       |
-| < 0.3   | No        |
+| Latest published minor release | Yes |
+| Older versions | No |
 
 If you are using an older version, upgrade to the latest release before reporting an issue unless the vulnerability still reproduces there.
 

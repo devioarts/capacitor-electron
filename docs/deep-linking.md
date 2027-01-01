@@ -21,23 +21,19 @@ The scheme is the part before `://`. Use lowercase letters and hyphens only (`my
 
 The app registers itself as the default handler automatically via `app.setAsDefaultProtocolClient`. In **production** this happens at launch. In **development** it also registers but prints a warning to the console.
 
-On **macOS** you additionally need to declare the scheme in `electron-builder.config.ts`:
+The system also has to know about the scheme from the installed app. Declare it in `electron-builder.config.ts`:
 
 ```typescript
 // electron-builder.config.ts
-mac: {
-  extendInfo: {
-    CFBundleURLTypes: [
-      {
-        CFBundleURLSchemes: ['myapp'],
-        CFBundleURLName: 'com.example.myapp',
-      },
-    ],
-  },
+protocols: {
+  name: 'My App',
+  schemes: ['myapp'],
 },
 ```
 
-On **Windows** and **Linux** no extra build config is needed — `setAsDefaultProtocolClient` handles registration.
+electron-builder writes it to `Info.plist` on **macOS** and to the `.desktop` file on **Linux**. On **Windows**, the app registers the scheme when it starts.
+
+On macOS and Linux, test deep links with the installed app. They [don't work in development](https://www.electronjs.org/docs/latest/tutorial/launch-app-from-url-in-another-app).
 
 ### 3. Listen for incoming URLs in the renderer
 
@@ -71,7 +67,7 @@ Subscribe to incoming deep link URLs. Returns an unsubscribe function.
 onDeepLink?(callback: (data: { url: string }) => void): () => void;
 ```
 
-The method is only present when `app.deepLinkingScheme` is configured — guard with optional chaining (`?.`).
+Without `app.deepLinkingScheme`, the callback is never called. `App.addListener('appUrlOpen', ...)` from `@capacitor/app` receives the same links and also works on mobile.
 
 ---
 
@@ -83,7 +79,7 @@ The method is only present when `app.deepLinkingScheme` is configured — guard 
 | **Windows (cold start)** | URL is passed as a CLI argument in `process.argv`. Processed after the window is created. |
 | **Windows (app running)** | Second-instance lock fires with the URL in `argv`. The existing window is focused and the URL is forwarded. |
 | **Linux (app running)** | Second-instance lock fires with the URL in `argv`. Works the same as Windows. |
-| **Linux (cold start)** | Partial. If the `.desktop` entry passes the URL as an argument (for example via `Exec=... %u`), the helper reads it from `process.argv` after the window is created. Linux desktop integration still has to register and pass the URL correctly. |
+| **Linux (cold start)** | Partial. The URL is read from `process.argv` after the window is created. It depends on `protocols` above and on the desktop environment. |
 
 When a URL reaches the helper, the window is restored (if minimized or hidden), focused, and then the `deepLink` IPC event is sent to the renderer.
 

@@ -1,6 +1,24 @@
 # Electron Desktop APIs
 
-Desktop-only APIs are exposed under `window.Electron.*`. They are intentionally separate from Capacitor-compatible plugins so app code can clearly see when it depends on Electron.
+Desktop-only APIs are under `window.Electron`. They come from `@devioarts/electron`, whose [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md) is the full reference. This page shows the common ones.
+
+`window.Electron` exists only in the desktop app. In code shared with web and mobile, check `Capacitor.getPlatform() === 'electron'` first.
+
+`cap-electron sync` adds the types to your project. To add them by hand, put this at the top of a `.d.ts` file:
+
+```ts
+/// <reference types="@devioarts/electron" />
+```
+
+## Errors
+
+Methods reject with an `IpcError` whose `code` is `FORBIDDEN`, `VALIDATION`, `NOT_CONFIGURED`, `UNSUPPORTED_OS`, `RUNTIME` or `UNKNOWN`. To get a result instead of an exception, call the same method under `window.Electron.safe`:
+
+```ts
+const result = await window.Electron.safe.autoLaunch.isEnabled();
+if (result.ok) console.log(result.data);
+else console.log(result.error.code); // 'UNSUPPORTED_OS' on Linux
+```
 
 For per-namespace macOS, Windows, and Linux support, see [platform-support.md](platform-support.md).
 
@@ -56,7 +74,7 @@ const schemes = await window.Electron.protocols.getConfiguredSchemes();
 await window.Electron.protocols.setAsDefaultProtocolClient('myapp');
 ```
 
-Renderer code may only register schemes already present in Capacitor Electron config, such as `app.deepLinkingScheme` or `app.appLauncherSchemes`.
+Renderer code may only register schemes already listed in `electron.config.ts`, in `app.deepLinkingScheme` or `app.appLauncherSchemes`.
 
 Official references: Electron [app protocol client methods](https://electronjs.org/docs/latest/api/app) and [shell.openExternal](https://electronjs.org/docs/latest/api/shell).
 
@@ -65,10 +83,12 @@ Official references: Electron [app protocol client methods](https://electronjs.o
 ```ts
 await window.Electron.session.clearCache();
 const cookies = await window.Electron.session.getCookies({});
-await window.Electron.session.setProxy({ proxyRules: 'http=localhost:8080' });
 ```
 
-This is a constrained wrapper around the current window session: cache, storage data, cookies, proxy, user agent, and connection cleanup.
+Covers the cache, storage data, cookies, proxy, user agent and open connections of the current window.
+
+- `getCookies()` leaves out `HttpOnly` cookies. Read those in the main process.
+- `setProxy()` and `setUserAgent()` reject with `NOT_CONFIGURED` unless you set `security.allowSessionOverrides: true` in `electron.config.ts`.
 
 Official reference: Electron [session](https://electronjs.org/docs/latest/api/session).
 
@@ -78,6 +98,8 @@ Official reference: Electron [session](https://electronjs.org/docs/latest/api/se
 const off = window.Electron.downloads.on(event => console.log(event));
 const download = await window.Electron.downloads.start({ url: 'https://example.com/file.zip' });
 ```
+
+`savePath` must be in Downloads, the temp folder, a folder opened by the `@devioarts/electron` Filesystem plugin, or a place the user picked with `dialogs.showSaveDialog()` or a folder dialog. Any other path is rejected with `VALIDATION`.
 
 Download events include `started`, `updated`, and one final outcome event: `completed`, `cancelled`, or `interrupted`. Active downloads can be paused, resumed, or cancelled by id.
 
@@ -91,7 +113,7 @@ receives the original path and query.
 
 ## External commands
 
-`window.Electron.externalCommands` runs native executables that are explicitly allowlisted in `capacitor.config`. Renderer code can only call a configured alias; it cannot choose an arbitrary command path at runtime.
+`window.Electron.externalCommands` runs native executables that are explicitly allowlisted in `electron.config.ts`. Renderer code can only call a configured alias; it cannot choose an arbitrary command path at runtime.
 
 ```typescript
 // electron.config.ts
@@ -115,15 +137,23 @@ Resolution modes:
 
 | Mode | Meaning |
 |---|---|
-| `app` | Runs `resources/app/bin/<command>` in packaged builds, or `electron/app/bin/<command>` in dev. |
+| `app` | Runs a program shipped with the app, see below. |
 | `path` | Runs a bare executable name through the host `PATH`, for example `calc.exe` or `vlc`. |
 | `absolute` | Runs the absolute path configured in `command`. |
+
+For `app`, the packaged app looks in `resources/app/bin/`. electron-builder doesn't put your program there by itself, so add it to `electron-builder.config.ts`:
+
+```typescript
+extraResources: [{ from: 'bin', to: 'app/bin' }],
+```
+
+In development the program is expected in `electron/app/bin/`. `cap-electron copy` and `sync` replace `electron/app/`, so copy the program there again afterwards.
 
 Commands always use `spawn(command, args, { shell: false })`, so arguments are passed as an argv array rather than interpolated into a shell command.
 
 Each command has a timeout. The default is 30 seconds; set `timeoutMs: 0` to
-disable it for a specific allowlisted command. When a timeout expires, Capacitor
-Electron marks the result as `timedOut`, sends `SIGTERM`, and then sends
+disable it for a specific allowlisted command. When a timeout expires, the app
+marks the result as `timedOut`, sends `SIGTERM`, and then sends
 `SIGKILL` after a short grace period if the process has not exited. This keeps
 well-behaved tools graceful while still cleaning up commands that ignore
 termination.
@@ -176,10 +206,14 @@ offExit();
 ```ts
 const printers = await window.Electron.print.getPrinters();
 await window.Electron.print.print();
-await window.Electron.print.printToPDF({ path: '/tmp/page.pdf' });
+
+const { canceled, filePath } = (await window.Electron.dialogs.showSaveDialog({
+  defaultPath: 'page.pdf',
+})) as { canceled: boolean; filePath: string };
+if (!canceled) await window.Electron.print.printToPDF({ path: filePath });
 ```
 
-Without `path`, `printToPDF()` returns base64 PDF data.
+`path` has the same limits as `savePath` in [Downloads](#downloads). Without it, `printToPDF()` returns the PDF as base64 in `data`.
 
 ## Desktop capture
 
@@ -202,7 +236,7 @@ const enabled = await window.Electron.autoLaunch.isEnabled();
 await window.Electron.autoLaunch.setEnabled(true);
 ```
 
-Uses Electron login item settings. Auto launch is supported on macOS and Windows. On Linux, `isEnabled()` and `setEnabled()` return `false`; apps that need Linux autostart should install a desktop-environment-specific autostart entry.
+Uses Electron login item settings. Auto launch is supported on macOS and Windows. On Linux, `isEnabled()` and `setEnabled()` reject with `UNSUPPORTED_OS`; apps that need Linux autostart should install a desktop-environment-specific autostart entry.
 
 ## Native theme
 
@@ -214,24 +248,9 @@ await window.Electron.nativeTheme.setThemeSource('system');
 
 Supports `system`, `light`, and `dark` theme sources.
 
-## Global shortcuts
+## Shortcuts, menus and deep links
 
-```ts
-const ok = await window.Electron.registerShortcut('CmdOrCtrl+Shift+K', 'open-search');
-const off = window.Electron.onShortcut(({ event }) => console.log(event));
-await window.Electron.unregisterShortcut('CmdOrCtrl+Shift+K');
-```
-
-Renderer-registered shortcuts are app-lifetime registrations backed by Electron `globalShortcut`. Registration returns `false` when the OS or another app already owns the accelerator.
-
-## Native menus
-
-```ts
-await window.Electron.showContextMenu({ data: { rowId: '42' } });
-const off = window.Electron.onMenuAction(({ source, action, data }) => console.log(source, action, data));
-```
-
-The menu templates stay in user-owned files under `electron/user/menu/`. Renderer code can request the configured context menu and listen for actions from app, context, Dock, and tray menus.
+See [Global shortcuts](global-shortcuts.md), [Menus](menus.md) and [Deep linking](deep-linking.md).
 
 ## Power and displays
 
@@ -307,6 +326,22 @@ allowlist narrow and add only schemes your app intentionally supports.
 Renderer-created managed windows accept a whitelist of normal window options. They cannot override `webPreferences`.
 
 Official reference: Electron [BrowserWindow](https://electronjs.org/docs/latest/api/browser-window).
+
+## Other APIs
+
+| API | Purpose |
+|---|---|
+| `notifications` | Notifications with buttons and replies. `@capacitor/local-notifications` covers most needs and works on mobile too. |
+| `clipboard` | Text and images |
+| `systemPreferences` | Accent color, and camera, microphone and screen access on macOS |
+| `updater` | See [Auto-updater](auto-updater.md) |
+| `utilityProcess` | Runs your own Node.js code in a separate process, set up in `processes.utilityProcesses` |
+| `crashReporter` | Last crash report, turned on with `crashReporter.enabled` |
+| `setProgressBar()` | Progress on the Dock or taskbar icon |
+| `startFileDrag()` | Dragging a file out of the window |
+| `getDeviceId()`, `getPlatform()`, `onAppStateChange()` | Installation id, operating system, app focus |
+
+The [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md) has examples. To add your own methods to `window.Electron`, see [Customizing the main process](https://github.com/devioarts/electron/blob/main/docs/customization.md).
 
 ## Supported operating systems
 

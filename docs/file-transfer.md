@@ -25,8 +25,8 @@ await FileTransfer.downloadFile({
 | Method | Notes |
 |---|---|
 | `downloadFile(options)` | Supports `url`, `path`, `headers`, `params`, `method`, `progress`, and `disableRedirects`. |
-| `uploadFile(options)` | Uploads a local file path using `fetch`; defaults to `POST` and `application/octet-stream`. |
-| `addListener('progress', cb)` | Receives `{ type, url, bytes, contentLength, lengthComputable }`. |
+| `uploadFile(options)` | Sends the file as the request body, not as a multipart form. Defaults to `POST` and `application/octet-stream`; set `mimeType` or a `Content-Type` header to change the type. `chunkedMode` and `fileKey` are ignored. |
+| `addListener('progress', cb)` | Receives `{ type, url, bytes, contentLength, lengthComputable }`. Downloads report continuously, uploads only at the start and the end. |
 
 `path` is an absolute path or `file://` URL in one of the [mapped directories](filesystem.md): Documents, Downloads, app data or temp. `Filesystem.getUri()` returns such a path. Any other path is rejected before the transfer starts, unless you allow it in `electron.config.ts`:
 

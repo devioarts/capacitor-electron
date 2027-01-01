@@ -116,6 +116,7 @@ electron: {
     modal?: boolean;
     backgroundColor?: string;
     opacity?: number;
+    fullscreen?: boolean;
     titleBarStyle?: 'default' | 'hidden' | 'hiddenInset';
   };
   session?: {
@@ -167,14 +168,21 @@ camera and microphone. Keep the allowlist narrow; permissions not listed are den
 If your renderer app wants typed `options.electron`, augment `@capacitor/inappbrowser`:
 
 ```ts
-import type { ElectronInAppBrowserOptions } from '@devioarts/capacitor-electron';
+import '@capacitor/inappbrowser';
 
 declare module '@capacitor/inappbrowser' {
   interface WebViewOptions {
-    electron?: ElectronInAppBrowserOptions;
+    electron?: {
+      window?: { width?: number; height?: number; title?: string };
+      session?: { partition?: string };
+      navigation?: { openExternalLinksInSystemBrowser?: boolean };
+      permissions?: { allowed?: string[] };
+    };
   }
 }
 ```
+
+List the options you use; the package doesn't export a type for them.
 
 ---
 

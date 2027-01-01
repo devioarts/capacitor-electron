@@ -1,12 +1,12 @@
-# Electron plugin guide
+# Write a plugin inside your app
 
-How to write a Capacitor plugin that runs on Electron.
+How to add main-process code to one app and call it like a Capacitor plugin. To add Electron support to a plugin published on npm, see [Adding Electron Support to a Capacitor Plugin](../ELECTRON_PLUGIN_GUIDE.md).
 
 ---
 
 ## Plugin structure
 
-An Electron plugin lives in two places:
+The plugin has two parts:
 
 | File | Purpose |
 |---|---|
@@ -47,19 +47,20 @@ registerPlugin('MyPlugin', new MyPlugin() as unknown as AnyRecord, ['getData', '
 
 ### 3. Call from the renderer
 
-Use the Capacitor `Plugins` object (requires `@capacitor/core`):
-
 ```typescript
-import { Plugins } from '@capacitor/core';
+import { registerPlugin } from '@capacitor/core';
 
-const result = await (Plugins as any).MyPlugin.getData({ key: 'foo' });
+interface MyPlugin {
+  getData(options: { key: string }): Promise<{ value: string }>;
+  setConfig(options: { enabled: boolean }): Promise<{ success: boolean }>;
+}
+
+const MyPlugin = registerPlugin<MyPlugin>('MyPlugin');
+
+const { value } = await MyPlugin.getData({ key: 'foo' });
 ```
 
-Or call the underlying IPC bridge directly (no import needed):
-
-```typescript
-const result = await window.Capacitor.nativePromise('MyPlugin', 'getData', { key: 'foo' });
-```
+The name must be the same in all three places. On the web and mobile the calls reject, unless you pass another implementation to `registerPlugin()`.
 
 ### Error behaviour
 
@@ -122,15 +123,21 @@ setInterval(() => {
 ### 3. Listen in the renderer
 
 ```typescript
-import { Plugins } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-const handle = await (Plugins as any).MyPlugin.addListener(
-  'dataReceived',
-  (data: { value: number }) => console.log(data.value),
-);
+interface MyPlugin {
+  addListener(
+    eventName: 'dataReceived',
+    callback: (data: { value: number }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+const MyPlugin = registerPlugin<MyPlugin>('MyPlugin');
+
+const handle = await MyPlugin.addListener('dataReceived', (data) => console.log(data.value));
 
 // Later:
-handle.remove();
+await handle.remove();
 ```
 
 ---
@@ -172,89 +179,6 @@ registerPlugin(
 `onAdd` fires when the **first** listener for a given event type is added in the renderer.
 `onRemove` fires when the **last** listener for that event type is removed.
 Both hooks are optional — omit either if you don't need lifecycle control.
-
----
-
-## Reading capacitor.config in your plugin
-
-Some plugins need their own configuration block from `capacitor.config` — for example a SQLite
-plugin that needs to know whether encryption is enabled, or a push-notification plugin that reads
-a server URL.
-
-`cap-electron sync` copies only `appId`, `appName`, `webDir` and `backgroundColor` into
-`electron/capacitor.config.json`. All other sections are stripped. Without `configSections`,
-your plugin's configuration block would be absent from the file your main-process code reads.
-
-### Declaring required config sections
-
-In the plugin's `plugin-settings.ts` (the descriptor read by `cap-electron sync`), add a
-`configSections` array with the names of the `plugins.*` keys your plugin reads:
-
-```typescript
-import type { PluginSettings } from '@devioarts/capacitor-electron';
-
-export const pluginSettings: PluginSettings = {
-  pluginClass: 'CapacitorSQLite',
-  pluginMethods: ['open', 'query', 'close'],
-
-  // cap-electron sync will copy plugins.CapacitorSQLite from capacitor.config
-  // into electron/capacitor.config.json automatically.
-  configSections: ['CapacitorSQLite'],
-};
-```
-
-For auto-registered npm plugins, `cap-electron sync` imports `{ pluginClass }`
-from `${packageName}/electron` and registers plugins after `app.whenReady()`.
-Legacy `imports` and `beforeRegister` settings are ignored.
-
-The app developer configures the plugin in their `capacitor.config.ts` as usual:
-
-```typescript
-import { CapacitorConfig } from '@capacitor/cli';
-
-const config: CapacitorConfig = {
-  appId: 'com.example.app',
-  appName: 'My App',
-  plugins: {
-    CapacitorSQLite: {
-      electronIsEncryption: false,
-      electronSaveDatabasesFrom: 'userData',
-    },
-  },
-};
-```
-
-After `cap-electron sync`, `electron/capacitor.config.json` will include the section:
-
-```json
-{
-  "appId": "com.example.app",
-  "appName": "My App",
-  "plugins": {
-    "CapacitorSQLite": {
-      "electronIsEncryption": false,
-      "electronSaveDatabasesFrom": "userData"
-    }
-  }
-}
-```
-
-Read the file from the app's root, one level above the bundled main process. That path is the
-same in development and in the packaged app:
-
-```typescript
-import * as fs from 'fs';
-import * as path from 'path';
-
-const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'capacitor.config.json'), 'utf-8'));
-const options = config.plugins?.CapacitorSQLite ?? {};
-```
-
-`__dirname` points to the app's bundle here, because `cap-electron` bundles your plugin into it.
-
-No extra setup is needed on the app developer's side — sections from all installed plugins are
-merged automatically. If a declared section is missing from the project's `capacitor.config`,
-`cap-electron sync` prints a warning so the developer can catch the misconfiguration early.
 
 ---
 

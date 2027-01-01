@@ -21,9 +21,22 @@ publish: {
 },
 ```
 
-See the [electron-builder publish docs](https://www.electron.build/docs/publish/) for S3, generic HTTP server, and other providers.
+`cap-electron build` creates the installers and the `latest*.yml` files in `release/`. Upload all of them from the same build.
 
-An installed AppImage updates only to another AppImage, and a `.deb` only to a `.deb`. Publish every package type your users have.
+See the [electron-builder publish docs](https://www.electron.build/v26/docs/publish/) for S3, generic HTTP server, and other providers.
+
+**macOS:** the app must be signed, and the build needs a `.zip` next to the `.dmg`, because the updater downloads the `.zip`. The default configuration builds only the `.dmg`:
+
+```typescript
+// electron-builder.config.ts
+mac: {
+  target: ['dmg', 'zip'],
+},
+```
+
+We haven't tested downloading and installing an update on macOS yet.
+
+**Linux:** an installed AppImage updates only to another AppImage, and a `.deb` only to a `.deb`. Publish every package type your users have.
 
 For the default Linux target, publish the `.deb` files and the matching `latest-linux.yml` (x64) and `latest-linux-arm64.yml` (arm64) from the same build. Use a trusted HTTPS feed. Install the first version from the Debian package. On Ubuntu, `quitAndInstall()` requests administrator authorization before installing the downloaded package and relaunching the app.
 
@@ -156,7 +169,7 @@ await updater.checkForUpdate();
 ## Notes
 
 - When `enabled` is `false` or missing, no-op IPC handlers are registered (so renderer calls to `checkForUpdate`, etc. succeed silently instead of throwing "no handler" errors). The actual `electron-updater` library is never initialised.
-- Updater errors are caught and logged to console; they never crash the main process.
+- A failed check or download is reported only by the `error` event. `checkForUpdate()` and `downloadUpdate()` don't reject.
 - `checkForUpdate()` must be called explicitly — there is no automatic check on startup. Call it after your app is ready (e.g. in `App.vue` or `App.tsx` `mounted`/`useEffect`).
 - When `autoDownload: false`, call `downloadUpdate()` manually after receiving `update-available`.
 - `quitAndInstall()` closes the app immediately — prompt the user first.

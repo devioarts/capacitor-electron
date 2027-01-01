@@ -29,6 +29,7 @@ The Capacitor `Directory` enum maps to Electron paths:
 | `CACHE`               | `app.getPath('temp')` |
 | `EXTERNAL`            | `app.getPath('downloads')` |
 | `EXTERNAL_STORAGE`    | `app.getPath('downloads')` |
+| Any other value       | `app.getPath('userData')` |
 | *(omitted)*           | `path` is an absolute path, see below |
 
 Without `directory`, `path` is an absolute path. It must lie in one of the mapped

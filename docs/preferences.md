@@ -126,7 +126,7 @@ No-op.
 | macOS    | `~/Library/Application Support/{appFolder}/CapacitorStorage/{appId}/preferences.json` |
 | Linux    | `~/.config/{appFolder}/CapacitorStorage/{appId}/preferences.json` |
 
-`{appFolder}` is `appName` from `electron.config.ts` in lowercase, with accents removed and other characters replaced by `-` (`Bob's Shop` becomes `bob-s-shop`). Changing `appName` later moves the app to a new, empty folder. The file is created automatically on the first write.
+`{appFolder}` is described in [App data folder](configuration.md#app-data-folder). Changing `appName` without `userDataName`, or changing `appId`, later makes the app start with empty Preferences. The file is created automatically on the first write.
 
 If the file is corrupted, it is moved to `preferences.json.corrupt-{timestamp}` next to the original and the store starts empty. If it exists but cannot be read (for example because of permissions), Preferences calls reject and nothing is overwritten.
 
@@ -153,4 +153,4 @@ The web fallback for `@capacitor/preferences` uses `localStorage`. On Electron t
 |---------|--------|--------|
 | `group` (namespace) | Ignored | All keys share one flat key space. `migrate()` recognizes the default `'CapacitorStorage'` web namespace only |
 | `removeOld()` | No-op | Migrating from `localStorage` is non-destructive on Electron |
-| Concurrent access from multiple processes | Not safe | `writeFileSync` is not coordinated across processes |
+| Concurrent access from multiple processes | Not safe | Writes are queued within one process, not across processes. `app.singleInstance` (on by default) prevents this |

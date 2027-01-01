@@ -2,7 +2,7 @@
 
 Remember window size, position, and maximized state between application launches.
 
-> Disabled by default. Enable with a single config field.
+> Turned on in projects created by `cap-electron add`. Without the setting, it is off.
 
 ---
 
@@ -25,7 +25,7 @@ where `{userData}` is the path returned by `app.getPath('userData')` — typical
 - **Windows:** `%APPDATA%\{appFolder}`
 - **Linux:** `~/.config/{appFolder}`
 
-`{appFolder}` is `appName` from `electron.config.ts` in lowercase, with accents removed and other characters replaced by `-` (`Bob's Shop` becomes `bob-s-shop`). Changing `appName` later moves the app to a new, empty folder.
+`{appFolder}` is described in [App data folder](configuration.md#app-data-folder).
 
 ---
 
@@ -80,7 +80,7 @@ browserWindow: {
 ## Notes
 
 - State is saved with a 500 ms debounce after each resize/move event — not on every mouse movement.
-- On window close, state is saved synchronously (before the `close` event fires) so data is never lost on forced exit.
+- State is also saved when the window closes. If the app crashes or is killed, changes from the last 500 ms are lost.
 - Invalid saved values in `window-state.json` are ignored and replaced with configured defaults.
 - Delete `window-state.json` manually to reset to the configured defaults.
 - No external dependency — uses only Node.js `fs` and Electron's `app` and `screen` modules.

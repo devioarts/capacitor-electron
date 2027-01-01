@@ -1,6 +1,6 @@
 # Content Security Policy (CSP)
 
-Electron does not apply a CSP automatically — without configuration the renderer has full access to `eval`, inline scripts, and arbitrary external origins. This plugin applies CSP through response headers before any window loads.
+Electron itself has no CSP. This package adds one to your app's pages through response headers, in development and in the packaged app. Other websites opened in a window keep their own policy.
 
 For normal dev, file, and local-server responses, CSP is injected with `session.defaultSession.webRequest.onHeadersReceived`. For production `app.loadMode: 'protocol'`, the custom app protocol also writes the same `Content-Security-Policy` header directly onto every protocol response, including 404/405/500 responses. The direct protocol header is intentional: custom protocol responses are created by our handler, so their security headers should not depend only on Electron's `webRequest` observation of custom-scheme traffic.
 
@@ -8,7 +8,7 @@ For normal dev, file, and local-server responses, CSP is injected with `session.
 
 ## Default behaviour
 
-If `security.csp` is not set in `electron.config.ts`, the plugin picks an environment-appropriate default:
+If `security.csp` is not set in `electron.config.ts`, the default depends on the environment:
 
 **Dev** (`app.isPackaged === false`):
 ```
@@ -125,4 +125,5 @@ csp: {
 - In `app.loadMode: 'protocol'`, CSP is added both by the general `defaultSession` hook and directly by the app protocol handler. If `security.csp` is `false`, neither path adds a CSP header.
 - In dev mode the default CSP intentionally allows `unsafe-eval` and `unsafe-inline` because Vite HMR requires them.
 - If you are unsure what to block, open DevTools (Console + Network) and watch for CSP violations — the browser logs them to the console.
-- `session.defaultSession` applies to all windows in the app. If you need per-window CSP, use a named session (`session.fromPartition('...')`).
+- The policy is the same for every window with your app's pages.
+- A custom policy replaces the default one completely, in development too. The dev server needs `'unsafe-inline'`, `'unsafe-eval'` and `ws://localhost:*`, so choose the policy with `process.env` or test the packaged app separately.

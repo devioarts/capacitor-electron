@@ -8,13 +8,15 @@ npm init @capacitor/plugin@latest
 
 That gives you iOS, Android and Web implementations. To also support Electron (via
 `@devioarts/capacitor-electron`), you add an `electron/` folder and three small changes
-to `package.json`. Nothing else.
+to `package.json`.
+
+To write a plugin for a single app, see [Write a plugin inside your app](docs/electron-plugin-guide.md).
 
 ---
 
 ## How it works
 
-`cap-electron sync` reads every installed npm package that has a
+`cap-electron sync` reads every package listed in the app's root `package.json` that has a
 `capacitor.electron.src` field in its `package.json`. For each one it loads
 `electron/dist/plugin-settings.js` and auto-generates:
 

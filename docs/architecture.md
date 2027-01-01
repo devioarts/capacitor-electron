@@ -90,8 +90,8 @@ Renderer (web app)
   ↕  contextBridge (preload.cjs)
   │
 Main process (Node.js)
-  │  trustedIpcHandle('system:*')     ← system-main.ts and other window.Electron modules
-  │  ipcMain.handle('PluginName-method') ← registerPlugin() in functions.ts
+  │  trustedIpcHandle('system:*')     ← window.Electron modules in @devioarts/electron
+  │  ipcMain.handle('PluginName-method') ← registerPlugin() in capacitor-plugin-ipc.ts
   └─ ipcMain.on('event-add-*')        ← lazy event source lifecycle
 ```
 
@@ -99,7 +99,7 @@ Main process (Node.js)
 
 `contextBridge` with `contextIsolation: true` is Electron's recommended secure pattern since Electron 12. It prevents the renderer from accessing Node.js APIs directly while still allowing typed, async communication via `ipcRenderer.invoke` / `ipcMain.handle`.
 
-`main.ts` installs one IPC sender-origin check after the app URL is known. The plugin registry and all `window.Electron.*` system handlers use that same check, so privileged IPC is accepted only from the trusted app origin. In production `file` mode this means files under the packaged app root (`resources/app/`), not arbitrary `file://` URLs; dev/server/protocol modes use their configured origin or app protocol host.
+`main.ts` installs one IPC sender-origin check after the app URL is known. The plugin registry and all `window.Electron.*` system handlers use that same check, so privileged IPC is accepted only from the trusted app origin. In production `file` mode this means the app's own files, not arbitrary `file://` URLs; dev/server/protocol modes use their configured origin or app protocol host.
 
 System APIs exposed as `window.Electron.*` reject failed `ipcRenderer.invoke()`
 calls directly. Plugin methods registered through `registerPlugin()` take one
@@ -222,7 +222,7 @@ The Capacitor CLI sets the `CAPACITOR_CONFIG` environment variable when running 
 
 - `contextIsolation: true` and `nodeIntegration: false` are enforced in all BrowserWindow instances — these are not configurable by the user.
 - Other `browserWindow.webPreferences` options are passed through to Electron, except `preload`, `nodeIntegrationInWorker` and `session`, which are fixed too, and `partition`, which is ignored. Leave `sandbox` unset (default `true`) unless a plugin's preload code specifically requires Node.js access.
-- In production `file` mode, the preload bridge remains trusted only while the renderer URL points inside the packaged app root (`resources/app/`). Navigating the main window to another local HTML file does not grant that file privileged IPC.
+- In production `file` mode, the preload bridge remains trusted only while the renderer URL points to the app's own files. Navigating the main window to another local HTML file does not grant that file privileged IPC.
 - `window.Electron.*` and plugin IPC handlers are protected by a shared sender-origin check. External managed windows opened with `url` do not receive the preload bridge, cannot spawn child Electron windows via `window.open()`, and only hand non-web URLs to the OS when their scheme is explicitly configured. Any privileged IPC sent from an untrusted frame is rejected.
 - Known limitation: plugin events and main-process error events are currently broadcast to every open `BrowserWindow`. External windows do not receive the preload bridge, so they cannot normally observe those events, but the broadcast target is broader than the app trust model. A future hardening pass should track trusted app `webContents` IDs and emit only to the main app window plus trusted internal `appPath` windows.
 - CSP is injected via response headers before the first window loads. In `loadMode: 'protocol'`, the custom app protocol also writes the same CSP header directly onto its own responses, including error responses. In production, the default policy allows no external sources, no `eval`, and no inline scripts beyond styles.
