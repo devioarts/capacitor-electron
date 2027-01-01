@@ -25,6 +25,8 @@ If the command stops, for example because `npm install` failed, fix the problem 
 
 Users who switch from the AppImage to the `.deb` keep their data, because both use the same data folder.
 
+An AppImage needs `libfuse.so.2`, which Ubuntu 26.04 doesn't install by default. Without it the app doesn't start until the user installs the library or sets `APPIMAGE_EXTRACT_AND_RUN=1`. The `.deb` doesn't need it.
+
 The `.deb` needs `homepage` and an author with an email address in the root `package.json`. `upgrade` lists what is missing. See [Linux setup](../README.md#linux-setup).
 
 ## Finish by hand

@@ -688,6 +688,8 @@ New projects build a `.deb` by default. In existing projects, set `linux.target`
 
 For an AppImage, add `'AppImage'` to `linux.target` and keep `appImage.executableArgs` set to `[]`. Without it, the AppImage's desktop entry always turns the Chromium sandbox off. On systems that restrict user namespaces, such as Ubuntu 24.04, the AppImage launcher still adds `--no-sandbox`. The app then runs without the sandbox and logs a warning, so offer the `.deb` there.
 
+An AppImage needs `libfuse.so.2`, which Ubuntu 26.04 doesn't install by default. Without it the app doesn't start until the user installs the library or sets `APPIMAGE_EXTRACT_AND_RUN=1`. The `.deb` doesn't need it.
+
 An installed app updates only to its own package type. While users have the AppImage, keep building and publishing it.
 
 ### Development on Ubuntu
