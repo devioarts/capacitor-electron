@@ -83,7 +83,7 @@ Files under `electron/capacitor-plugins/generated/` are **always overwritten** b
 
 Documentation lives in `docs/`. Each feature has its own file. All docs must be written in **English** — the project is public and targets an international audience.
 
-When adding a feature that has user-facing configuration, also update the config table in `README.md`.
+When adding a feature that has user-facing configuration, also update `docs/configuration.md`, and add new pages to the list in `README.md`.
 
 ---
 

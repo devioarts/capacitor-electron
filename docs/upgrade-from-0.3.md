@@ -4,6 +4,8 @@
 
 Commit your project first, so you can review what changed.
 
+> 1.0.0 is not on npm yet. Until it is published, `@latest` installs 0.3 and there is nothing to convert.
+
 ```bash
 npm install --save-dev @devioarts/capacitor-electron@latest
 npx cap-electron upgrade
