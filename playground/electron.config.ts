@@ -36,7 +36,7 @@ const config: ElectronConfig = {
     allowedPermissions: ['display-capture'],
   },
 
-  // Lets the Filesystem page use absolute paths.
+  // Lets the Filesystem and File transfer pages use absolute paths.
   capacitorPlugins: { filesystem: { allowAnyPath: true } },
 
   // Lets the File viewer page open local files from these folders.

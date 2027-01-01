@@ -8,6 +8,7 @@ import { createServer } from 'http';
 import type { AddressInfo } from 'net';
 import * as ElectronMock from '../__mocks__/electron.js';
 import { setIpcSenderCheck } from '@devioarts/electron/main';
+import { setCapacitorRuntimeConfig } from '../../src/adapter/main/runtime-config.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-electron-plugins-'));
 const mockApp = ElectronMock.app as unknown as Record<string, unknown>;
@@ -79,6 +80,42 @@ describe('FileTransfer.downloadFile', () => {
     expect(await download(true, dest)).toEqual({ path: dest });
     expect(fs.readFileSync(dest, 'utf-8')).toBe('partdone');
     expect(fs.readdirSync(dir)).toEqual(['file.txt']);
+  });
+
+  it('reaches files outside the mapped directories only with allowAnyPath', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'cap-electron-outside-'));
+    const file = path.join(outside, 'file.txt');
+    const requests: string[] = [];
+    const server = createServer((req, res) => {
+      requests.push(req.method!);
+      req.resume().on('end', () => res.end('new'));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+    fs.writeFileSync(file, 'previous');
+    try {
+      for (const target of [file, pathToFileURL(file).href, path.join(root, '..', path.basename(outside), 'file.txt')]) {
+        for (const method of ['downloadFile', 'uploadFile']) {
+          const result = await call(`FileTransfer-${method}`, { url, path: target });
+          expect(JSON.stringify(result)).toContain('allowAnyPath');
+        }
+      }
+      expect(requests).toEqual([]);
+      expect(fs.readFileSync(file, 'utf-8')).toBe('previous');
+
+      const inside = path.join(root, 'upload.txt');
+      fs.writeFileSync(inside, 'data');
+      expect(await call('FileTransfer-uploadFile', { url, path: pathToFileURL(inside).href })).toMatchObject({ bytesSent: 4 });
+
+      setCapacitorRuntimeConfig({ capacitorPlugins: { filesystem: { allowAnyPath: true } } });
+      expect(await call('FileTransfer-uploadFile', { url, path: file })).toMatchObject({ bytesSent: 8 });
+      expect(await call('FileTransfer-downloadFile', { url, path: file })).toEqual({ path: file });
+      expect(fs.readFileSync(file, 'utf-8')).toBe('new');
+    } finally {
+      setCapacitorRuntimeConfig({});
+      server.close();
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
 

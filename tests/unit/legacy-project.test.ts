@@ -171,6 +171,7 @@ describe('convertLegacyConfig', () => {
 
   it.each([
     ['@capacitor/filesystem', 'Filesystem.readFile({ path: getPath(x), directory: Directory.Data })', 'Filesystem.readFile({ path: getPath(x) })', 'allowAnyPath'],
+    ['@capacitor/file-transfer', 'files.transfer()', 'FileTransfer.uploadFile({ url, path })', 'FileTransfer now'],
     ['@capacitor/local-notifications', 'n({ schedule: { at } }); emitter.on()', 'n({ schedule: { on: { weekday: 2 } } })', 'schedule.on'],
   ])('mentions %s only when the call needs a change', (name, fine, affected, note) => {
     const notes = (code: string) => {

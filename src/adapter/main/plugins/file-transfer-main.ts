@@ -1,5 +1,6 @@
 // Electron implementation of @capacitor/file-transfer
 import { emitPluginEvent, registerPlugin, type AnyRecord, type EventHooks } from '../capacitor-plugin-ipc.js';
+import { resolvePath } from './filesystem-main.js';
 import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
@@ -11,9 +12,10 @@ import { fileURLToPath } from 'url';
 
 type HeadersRecord = Record<string, string>;
 
+/** Allows the same paths as Filesystem calls without `directory`. */
 function normalizePath(raw: string): string {
   if (!raw) throw new Error('FileTransfer path is required');
-  return path.resolve(raw.startsWith('file://') ? fileURLToPath(raw) : raw);
+  return resolvePath(raw.startsWith('file://') ? fileURLToPath(raw) : raw);
 }
 
 function appendParams(rawUrl: string, params: unknown): string {

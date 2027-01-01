@@ -187,7 +187,7 @@ Three fields are Capacitor-only additions (declaration merging, not part of
 |---|---|---|---|
 | `app.protocol.capacitorFileAccess` | `'passive' \| 'all' \| { extensions: string[] }` | `'passive'` | File types served by `Capacitor.convertFileSrc()` under `loadMode: 'protocol'`. `'passive'` allows common image, media, and font files |
 | `capacitorPlugins.preferences` | `boolean` | `true` | Native `@capacitor/preferences` bridge. Set `false` to use the plugin's web/localStorage fallback |
-| `capacitorPlugins.filesystem.allowAnyPath` | `boolean` | `false` | Lets `@capacitor/filesystem` calls without `directory` reach any file, not only the mapped directories |
+| `capacitorPlugins.filesystem.allowAnyPath` | `boolean` | `false` | Lets `@capacitor/filesystem` calls without `directory` and `@capacitor/file-transfer` reach any file, not only the mapped directories |
 
 `electron/main.ts` always enforces these `BrowserWindow` values, regardless of
 what `electron.config.ts` sets:
@@ -358,8 +358,10 @@ See [docs/file-viewer.md](docs/file-viewer.md).
 
 ```typescript
 import { FileTransfer } from '@capacitor/file-transfer';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 
-await FileTransfer.downloadFile({ url: 'https://example.com/file.zip', path: 'file:///tmp/file.zip', progress: true });
+const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path: 'file.zip' });
+await FileTransfer.downloadFile({ url: 'https://example.com/file.zip', path: uri, progress: true });
 ```
 
 Supports download, upload, and `progress` events. See [docs/file-transfer.md](docs/file-transfer.md).

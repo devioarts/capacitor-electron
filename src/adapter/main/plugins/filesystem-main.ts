@@ -30,7 +30,7 @@ export function resolvePath(filePath: string, directory?: string): string {
     // The mapped directories are reachable through `directory` anyway, so paths from getUri() keep working.
     const mapped = Object.values(DIR_MAP).some((name) => isWithin(path.resolve(app.getPath(name)), absolute));
     if (!mapped && !getCapacitorRuntimeConfig()?.capacitorPlugins?.filesystem?.allowAnyPath) {
-      throw new Error(`"${absolute}" is outside the Filesystem directories. Pass \`directory\`, or set capacitorPlugins.filesystem.allowAnyPath in electron.config.ts to allow any path.`);
+      throw new Error(`"${absolute}" is outside the Filesystem directories. Use a path inside them, or set capacitorPlugins.filesystem.allowAnyPath in electron.config.ts to allow any path.`);
     }
     return absolute;
   }

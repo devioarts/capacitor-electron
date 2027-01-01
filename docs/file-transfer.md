@@ -28,7 +28,13 @@ await FileTransfer.downloadFile({
 | `uploadFile(options)` | Uploads a local file path using `fetch`; defaults to `POST` and `application/octet-stream`. |
 | `addListener('progress', cb)` | Receives `{ type, url, bytes, contentLength, lengthComputable }`. |
 
-`path` should be an absolute path or `file://` URL. Use `Filesystem.getUri()` first when you want Capacitor-style directory resolution.
+`path` is an absolute path or `file://` URL in one of the [mapped directories](filesystem.md): Documents, Downloads, app data or temp. `Filesystem.getUri()` returns such a path. Any other path is rejected before the transfer starts, unless you allow it in `electron.config.ts`:
+
+```typescript
+capacitorPlugins: { filesystem: { allowAnyPath: true } },
+```
+
+The setting is shared with `@capacitor/filesystem`. Turn it on when your app transfers files the user picks in a system dialog.
 
 A download is written to a temporary `.part` file next to the target and replaces the target only when it is complete.
 

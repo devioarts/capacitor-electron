@@ -242,6 +242,9 @@ function stricterDefaultNotes(root: string, webDir: string, externalCommands: bo
   if (uses('@capacitor/filesystem') && callsWithoutDirectory(source)) {
     notes.push('Filesystem calls without directory now reach only the mapped directories (Documents, Downloads, app data, temp). If your app uses other full paths, for example from a file dialog, set capacitorPlugins.filesystem.allowAnyPath: true in electron.config.ts.');
   }
+  if (uses('@capacitor/file-transfer') && /\bFileTransfer\b/.test(source)) {
+    notes.push('FileTransfer now reads and writes only in the mapped directories (Documents, Downloads, app data, temp), for example paths from Filesystem.getUri(). If your app uses other paths, for example from a file dialog, set capacitorPlugins.filesystem.allowAnyPath: true in electron.config.ts.');
+  }
   if (uses('@capacitor/inappbrowser') || uses('@capacitor/browser')) {
     notes.push('Pages opened in InAppBrowser or Browser can hand over only web, mailto: and tel: links. List other schemes, such as your own app links, in app.externalWindowAllowedSchemes in electron.config.ts.');
   }

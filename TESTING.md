@@ -526,6 +526,7 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 | `downloadFile(url, path)` | File transfer → enter URL + absolute destination path → **downloadFile()** → Expected: file saved at path; `{ path }` returned | ✅ | ✅ | ✅ | |
 | `downloadFile` — progress events | Download a large file → Expected: `progress` events with `{ bytes, contentLength, completed }` during transfer | ✅ | ✅ | ✅ | |
 | `uploadFile(url, options)` | Enter endpoint URL + local file path → **uploadFile()** → Expected: file POSTed; response metadata returned | ✅ | ✅ | ✅ | Requires a test endpoint that accepts uploads |
+| Path limits | Remove `capacitorPlugins.filesystem.allowAnyPath` → transfer a file outside Documents, Downloads, app data and temp → Expected: rejected before any request | ✅ unit test | 🧪 | 🧪 | |
 
 ### File Viewer — Playground: **File viewer tab**
 

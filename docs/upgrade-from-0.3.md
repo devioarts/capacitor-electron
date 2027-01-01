@@ -58,6 +58,7 @@ The build fails while the page in your web build doesn't load `electron-init.js`
 | `new Notification()`, `Notification.permission` | Add `'notifications'` to `security.allowedPermissions`. `@capacitor/local-notifications` needs nothing. |
 | `@capacitor/file-viewer` with local files | List the folders in `plugins.fileViewer.allowedDirectories`, for example `['documents', 'downloads']` |
 | `Filesystem` with full paths and no `directory` | Only paths in Documents, Downloads, app data and temp work. For others, such as files from a dialog, set `capacitorPlugins.filesystem.allowAnyPath: true` |
+| `FileTransfer` with paths outside Documents, Downloads, app data and temp | Use `Filesystem.getUri()` for the path, or set `capacitorPlugins.filesystem.allowAnyPath: true` |
 | InAppBrowser or Browser pages that open other apps | List the schemes in `app.externalWindowAllowedSchemes`. Web, `mailto:` and `tel:` links always work. |
 | `LocalNotifications` with `schedule.on` | Use `schedule.at` or `schedule.every`; `on` is rejected |
 | `externalCommands` | Programs still running are stopped when the app quits |

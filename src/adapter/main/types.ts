@@ -29,8 +29,8 @@ declare module '@devioarts/electron' {
       preferences?: boolean;
       filesystem?: {
         /**
-         * Lets @capacitor/filesystem calls without `directory` reach any file the user can, not only
-         * those in the mapped directories. Needed for files picked in a system dialog. Default: false.
+         * Lets @capacitor/filesystem calls without `directory` and @capacitor/file-transfer reach any
+         * file the user can, not only those in the mapped directories. Needed for files picked in a system dialog. Default: false.
          */
         allowAnyPath?: boolean;
       };

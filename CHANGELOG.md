@@ -18,7 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Stricter defaults** from `@devioarts/electron`. `cap-electron upgrade` tells 0.3 projects which of these apply to them:
   - Camera, screen capture, USB, HID, serial, web notifications and other permissions are denied unless listed in `security.allowedPermissions`, and only the app's own pages get them. `desktopCapture.getSources()` needs `'display-capture'`.
   - `FileViewer` opens local files only from `plugins.fileViewer.allowedDirectories`, which is empty by default. This also applies to `file:` URLs.
-  - `Filesystem` calls without `directory` reach only the mapped directories, unless `capacitorPlugins.filesystem.allowAnyPath` is `true`.
+  - `Filesystem` calls without `directory` reach only the mapped directories, unless `capacitorPlugins.filesystem.allowAnyPath` is `true`. The same limit and setting apply to `FileTransfer.downloadFile()` and `uploadFile()`.
   - Pages in `InAppBrowser.openInWebView()` and `Browser.open()` can hand over only web, `mailto:` and `tel:` links to the system, plus the schemes in `app.externalWindowAllowedSchemes`.
   - `Filesystem.rmdir()` and `rename()` refuse the home folder, the mapped directories, folders above them and disk roots.
   - Windows opened with `appPath` can't leave the app; links to other sites open in the browser.
