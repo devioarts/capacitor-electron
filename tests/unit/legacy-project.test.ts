@@ -3,6 +3,7 @@ import { dirname, join } from 'path';
 import { tmpdir } from 'os';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { convertLegacyConfig, legacyUserDataName } from '../../src/cli/legacy-project.js';
+import { missingDebMetadata } from '../../src/cli/metadata.js';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cap-electron-legacy-')); });
@@ -13,8 +14,11 @@ const write = (file: string, content = '') => {
   writeFileSync(join(root, file), content);
 };
 
-function convert(electron: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
-  write('package.json', JSON.stringify({ version: '1.0.0' }));
+/** Every project that gets AppImage by default is told about it. */
+const withoutAppImage = (notes: string[]): string[] => notes.filter((note) => !note.includes('AppImage'));
+
+function convert(electron: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, rootPkg: Record<string, unknown> = {}) {
+  write('package.json', JSON.stringify({ version: '1.0.0', homepage: 'https://example.com', ...rootPkg }));
   write('electron/package.json', JSON.stringify({ name: 'shop-pkg', version: '1.0.0', author: 'Bob <bob@example.com>' }));
   return convertLegacyConfig(root, { plugins: { Electron: electron }, ...extra }, { appId: 'cz.example.shop', appName: 'My Shop', webDir: './www/' });
 }
@@ -29,10 +33,34 @@ describe('legacyUserDataName', () => {
 });
 
 describe('convertLegacyConfig', () => {
-  it('defaults to deb and preserves explicit Linux targets', () => {
-    expect(convert().builderConfig['linux']).toMatchObject({ target: [{ target: 'deb', arch: ['x64', 'arm64'] }] });
-    const linux = { target: ['AppImage'] };
-    expect(convert({ builder: { linux } }).builderConfig['linux']).toMatchObject(linux);
+  it('keeps AppImage besides deb, so installed 0.3 apps can update', () => {
+    const { builderConfig, notes } = convert();
+    const arch = ['x64', 'arm64'];
+    expect(builderConfig['linux']).toMatchObject({ target: [{ target: 'deb', arch }, { target: 'AppImage', arch }] });
+    expect(builderConfig['appImage']).toEqual({ executableArgs: [] });
+    expect(notes.join()).toContain('can only update to another AppImage');
+    expect(notes.join()).toContain('without the Chromium sandbox');
+  });
+
+  it('preserves explicit Linux targets and mentions only what concerns them', () => {
+    const notesFor = (linux: Record<string, unknown>, rootPkg = {}): string => {
+      const { builderConfig, notes } = convert({ builder: { linux } }, {}, rootPkg);
+      expect(builderConfig['linux']).toMatchObject(linux);
+      expect(notes.join()).not.toContain('can only update');
+      return notes.join();
+    };
+    expect(notesFor({ target: ['AppImage'] }, { homepage: undefined })).toContain('without the Chromium sandbox');
+    expect(notesFor({ target: ['AppImage'] }, { homepage: undefined })).not.toContain('.deb build fails');
+    expect(notesFor({ target: 'deb' }, { homepage: undefined })).toContain('Set homepage in');
+    expect(notesFor({ target: 'deb' })).toBe('');
+  });
+
+  it('names the metadata a .deb build would miss', () => {
+    write('package.json', '{}');
+    expect(missingDebMetadata(root)).toEqual(['homepage', 'an author with an email address']);
+    expect(missingDebMetadata(root, 'A <a@a.cz>')).toEqual(['homepage']);
+    write('package.json', JSON.stringify({ repository: 'github:a/b', author: { name: 'A', email: 'a@a.cz' } }));
+    expect(missingDebMetadata(root)).toEqual([]);
   });
 
   it('leaves the Debian maintainer to electron-builder when the legacy author lacks an email', () => {
@@ -49,7 +77,7 @@ describe('convertLegacyConfig', () => {
       userDataName: 'shop-pkg',
       app: { loadMode: 'file', distDir: 'www' },
     });
-    expect(notes).toEqual([]);
+    expect(withoutAppImage(notes)).toEqual([]);
   });
 
   it('keeps the page origin in protocol mode, including a custom scheme', () => {
@@ -126,13 +154,13 @@ describe('convertLegacyConfig', () => {
     write('www/bundle.js', 'desktopCapture; navigator.usb; appPath');
     write('node_modules/x/index.js', 'new Notification("x")');
     write('src/a.ts', 'LocalNotifications.requestPermissions(); files.rmdir({ path });');
-    expect(convert().notes).toEqual([]);
+    expect(withoutAppImage(convert().notes)).toEqual([]);
 
     write('src/pages/b.vue', 'window.Electron.desktopCapture.getSources(); navigator.serial; windows.create({ appPath: "#/x" }); Notification.permission');
     const { notes } = convert({ app: { externalCommands: { tool: { command: 'tool', resolve: 'path' } } } });
     expect(notes.join('\n')).toContain("security.allowedPermissions: ['display-capture', 'serial', 'notifications']");
     expect(notes.join('\n')).toMatch(/externalCommands[^]*appPath/);
-    expect(notes).toHaveLength(3);
+    expect(withoutAppImage(notes)).toHaveLength(3);
 
     write('package.json', JSON.stringify({ version: '1.0.0', dependencies: { '@capacitor/filesystem': '8', '@capacitor/file-viewer': '2' } }));
     const all = convertLegacyConfig(root, {}, { appId: 'a.b', appName: 'Shop', webDir: 'www' }).notes.join('\n');

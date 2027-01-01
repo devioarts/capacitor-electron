@@ -686,7 +686,9 @@ For current electron-builder platform and architecture behavior, see the [electr
 
 New projects build a `.deb` by default. In existing projects, set `linux.target` to `['deb']` in `electron-builder.config.ts` to switch. Set `homepage` and an author with an email address in the root `package.json`, or supply `linux.maintainer` instead of the author's email. The default Debian installer sets up an AppArmor profile for the installed executable on Ubuntu. Installing a downloaded update requires administrator authorization.
 
-For an optional AppImage, set `linux.target` to `['AppImage']` and set `appImage.executableArgs` to `[]` to omit the default desktop shortcut argument. On systems with restricted user namespaces, AppRun can still add `--no-sandbox`. Packaged Linux apps using `createElectronApp` refuse to start with that switch.
+For an AppImage, add `'AppImage'` to `linux.target` and keep `appImage.executableArgs` set to `[]`. Without it, the AppImage's desktop entry always turns the Chromium sandbox off. On systems that restrict user namespaces, such as Ubuntu 24.04, the AppImage launcher still adds `--no-sandbox`. The app then runs without the sandbox and logs a warning, so offer the `.deb` there.
+
+An installed app updates only to its own package type. While users have the AppImage, keep building and publishing it.
 
 ### Development on Ubuntu
 

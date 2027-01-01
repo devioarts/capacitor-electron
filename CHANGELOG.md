@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [1.0.0] - Unreleased
 
 ### Changed — BREAKING
-- Linux builds default to `.deb` in new projects and 0.3 conversions without an explicit target. Existing builder configs are preserved. Packaged Linux apps now reject `--no-sandbox`, including when added by an AppImage launcher. See [Linux setup](README.md#linux-setup) for package metadata and Ubuntu development.
+- Linux builds default to `.deb` in new projects. 0.3 projects without an explicit target get `.deb` and AppImage, because installed AppImage apps can only update to another AppImage. Existing builder configs are preserved. `cap-electron add` and `upgrade` report metadata missing for the `.deb`, and `build linux` stops early without it. See [Linux setup](README.md#linux-setup) for package metadata and Ubuntu development.
 - **Electron 45** (from 43) in the package, the playground, and generated projects. Existing projects get it with `cap-electron upgrade --all` followed by `npm install` in `electron/`. What it means for apps:
   - macOS 12, 32-bit Windows (`ia32`), and 32-bit ARM Linux (`armv7l`) are no longer supported. Remove those architectures from `electron-builder.config.ts`.
   - Screen capture needs `'display-capture'` in `security.allowedPermissions`, and in `permissions.allowed` for `InAppBrowser.openInWebView()`. `'media'` now covers only camera and microphone.

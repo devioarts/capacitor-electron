@@ -14,6 +14,7 @@ import { execFileSync, execSync } from 'child_process';
 import {
   collectElectronPackageMetadata,
   mergePackageLockMetadata,
+  missingDebMetadata,
   mergePackageMetadata,
 } from './metadata.js';
 import { findPackageRoot } from './dae-resolve.js';
@@ -136,6 +137,10 @@ function sourceFromInstalledElectronPackage(): void {
   }
   if (metadata.appMeta.appId === 'com.example.app') {
     console.warn('[cap-electron] No appId found in the Capacitor config — set appId and appName in electron.config.ts yourself.');
+  }
+  const missing = missingDebMetadata(capacitorRoot);
+  if (missing.length > 0) {
+    console.warn(`[cap-electron] Before building for Linux, set ${missing.join(' and ')} in package.json. The .deb build needs it.`);
   }
   ensureMainField(capacitorRoot);
   // Renamed (not tsconfig.json) — the project root already has its own

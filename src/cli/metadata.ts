@@ -65,6 +65,27 @@ export function readAppMeta(root: string): AppMeta {
   };
 }
 
+export function parseAuthor(author: unknown): { name?: string; email?: string } {
+  if (typeof author === 'string') {
+    const match = author.match(/^\s*(.*?)\s*<([^<>@\s]+@[^<>@\s]+)>/);
+    return { name: (match?.[1] || author).trim() || undefined, email: match?.[2] };
+  }
+  const { name, email } = isRecord(author) ? author : {};
+  return { name: stringOrUndefined(name), email: stringOrUndefined(email) };
+}
+
+/** What electron-builder needs in the root package.json for a .deb and doesn't find. */
+export function missingDebMetadata(root: string, maintainer?: unknown): string[] {
+  const pkg = readJson(path.join(root, 'package.json')) ?? {};
+  // Without a homepage, electron-builder uses the GitHub repository from package.json or git.
+  const gitConfig = path.join(root, '.git', 'config');
+  const onGitHub = fs.existsSync(gitConfig) && /github/i.test(fs.readFileSync(gitConfig, 'utf-8'));
+  return [
+    ...(pkg['homepage'] || pkg['repository'] || onGitHub ? [] : ['homepage']),
+    ...(maintainer || parseAuthor(pkg['author']).email ? [] : ['an author with an email address']),
+  ];
+}
+
 export function collectElectronPackageMetadata(root: string): ElectronPackageMetadata {
   const rootPkg = readJson(path.join(root, 'package.json')) ?? {};
   const appMeta = readAppMeta(root);

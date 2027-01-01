@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { toSafeUserDataName } from '../shared/user-data-name.js';
 import { normalizeWebDir } from './project-config.js';
-import type { AppMeta } from './metadata.js';
+import { missingDebMetadata, parseAuthor, type AppMeta } from './metadata.js';
 
 type Json = Record<string, unknown>;
 
@@ -149,12 +149,15 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     }),
     linux: compact({
       icon: icons.linux,
-      target: [{ target: 'deb', arch: ['x64', 'arm64'] }],
+      // An installed AppImage, the 0.3 default, can only update to another AppImage.
+      target: [{ target: 'deb', arch: ['x64', 'arm64'] }, { target: 'AppImage', arch: ['x64', 'arm64'] }],
       category: 'Utility',
       maintainer: email ? `${author ?? meta.appName} <${email}>` : undefined,
       vendor: author ?? meta.appName,
       syncDesktopName: true,
     }),
+    // Without this its desktop entry turns the sandbox off even where it works.
+    appImage: { executableArgs: [] },
     nsis: {
       oneClick: false,
       allowToChangeInstallationDirectory: true,
@@ -162,6 +165,20 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
       shortcutName: meta.appName,
     },
   }), overrides);
+
+  const linux = record(builderConfig['linux']);
+  const targets = (Array.isArray(linux['target']) ? linux['target'] : [linux['target']])
+    .map((target) => String(record(target)['target'] ?? target).toLowerCase());
+  if (record(overrides['linux'])['target'] === undefined) {
+    notes.push('Linux builds now create a .deb besides the AppImage. Keep AppImage in linux.target and publish both: apps installed as AppImage, the 0.3 default, can only update to another AppImage.');
+  }
+  if (targets.includes('appimage')) {
+    notes.push('On systems that restrict user namespaces, such as Ubuntu 24.04, an AppImage starts the app without the Chromium sandbox. Offer the .deb there.');
+  }
+  const missing = missingDebMetadata(root, linux['maintainer'] ?? record(builderConfig['deb'])['maintainer']);
+  if (targets.includes('deb') && missing.length > 0) {
+    notes.push(`Set ${missing.join(' and ')} in the root package.json, otherwise the .deb build fails.`);
+  }
 
   const rootVersion = string(readJson(path.join(root, 'package.json'))['version']);
   const version = string(electronPkg['version']);
@@ -314,14 +331,6 @@ function merge(base: Json, override: Json): Json {
     out[key] = isRecord(out[key]) && isRecord(value) ? merge(out[key], value) : value;
   }
   return out;
-}
-
-function parseAuthor(author: unknown): { name?: string; email?: string } {
-  if (typeof author === 'string') {
-    const match = author.match(/^\s*(.*?)\s*<([^<>@\s]+@[^<>@\s]+)>\s*$/);
-    return { name: (match?.[1] || author).trim() || undefined, email: match?.[2] };
-  }
-  return { name: string(record(author)['name']), email: string(record(author)['email']) };
 }
 
 /** Drops undefined values and objects left without any setting. */

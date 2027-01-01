@@ -314,7 +314,7 @@ Most `window.Electron` namespaces are available on macOS, Windows, and Linux. Th
 
 | API | macOS | Windows | Linux | Notes |
 |---|---:|---:|---:|---|
-| `autoLaunch` | Yes | Yes | No | Linux returns `false`; create a desktop-environment autostart entry manually. |
+| `autoLaunch` | Yes | Yes | No | On Linux `getSettings()` returns `openAtLogin: false`, and `isEnabled()` and `setEnabled()` reject. Create a desktop autostart entry yourself. |
 | `secureStorage` | Yes | Yes | Partial | Linux depends on secret storage backend availability. |
 | Deep-link/protocol cold start | Yes | Yes | Partial | Linux cold-start URL handling depends on desktop integration. |
 | Dock menu / Dock icon | Yes | No | No | Electron Dock APIs are macOS-only. |

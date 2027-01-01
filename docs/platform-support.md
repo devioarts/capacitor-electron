@@ -64,7 +64,7 @@ Official API references:
 | `externalCommands` | Yes | Yes | Yes | Runs allowlisted commands via Node.js `spawn()` with `shell: false`; actual command availability depends on config and the host OS. |
 | `print` / `printToPDF` | Yes | Yes | Yes | Printer availability is OS/environment dependent. |
 | `desktopCapture` | Partial | Partial | Partial | OS screen-recording permissions and window manager behavior apply. Listing sources and capturing need `'display-capture'` in `security.allowedPermissions`. |
-| `autoLaunch` | Yes | Yes | No | Linux returns `false`; create a desktop-environment autostart entry manually. |
+| `autoLaunch` | Yes | Yes | No | On Linux `getSettings()` returns `openAtLogin: false`, and `isEnabled()` and `setEnabled()` reject. Create a desktop autostart entry yourself. |
 | `nativeTheme` | Yes | Yes | Yes | Depends on Electron `nativeTheme` support in the current OS theme environment. |
 | `windows` | Yes | Yes | Yes | Managed secondary windows; renderer-created windows load `http`/`https`; configured non-web links can be handed off externally. |
 | `onDeepLink()` | Yes | Yes | Partial | Same platform notes as `App.appUrlOpen`. |

@@ -21,7 +21,11 @@ If the command stops, for example because `npm install` failed, fix the problem 
 
 ## Linux packages
 
-The converter defaults to `deb` when no Linux target was specified. It keeps explicit targets and existing builder files. Check the root package metadata before building. If your AppImage launcher adds `--no-sandbox`, the packaged app will refuse to start. See [Linux setup](../README.md#linux-setup).
+0.3 built an AppImage by default. An installed AppImage can only update to another AppImage, so projects without an explicit Linux target now build both `.deb` and AppImage. Publish both with `latest-linux.yml` and `latest-linux-arm64.yml` from the same build. Explicit targets and existing builder files stay as they are; if you remove AppImage, its users stop getting updates.
+
+Users who switch from the AppImage to the `.deb` keep their data, because both use the same data folder.
+
+The `.deb` needs `homepage` and an author with an email address in the root `package.json`. `upgrade` lists what is missing. See [Linux setup](../README.md#linux-setup).
 
 ## Finish by hand
 

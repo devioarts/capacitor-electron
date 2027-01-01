@@ -72,6 +72,12 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 
 On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 at `eea0474` with `@devioarts/electron` `46cc370`. The local Filesystem test checked the empty path with `resolveRemovablePath` directly, without calling `rmdir`.
 
+### Linux packages for 0.3 projects on 2027-01-01
+
+Changes on `e6781ad` with `@devioarts/electron` `0e4ca61`, macOS 27.3 arm64. Lint, typecheck, 278 unit, 20 integration and 25 E2E tests passed. Two real 0.3.0 projects were converted with `cap-electron upgrade`, one in file mode with these commits and one in protocol mode with `@devioarts/electron` `f68b8c7`. Both packaged 1.0 apps read their SQLite, Preferences, secure storage, files, localStorage and IndexedDB data. `upgrade` named the missing homepage and the AppImage notes. `cap-electron build linux` stopped without a homepage and, with one, created `.deb` and AppImage for x64 and arm64. `latest-linux.yml` and `latest-linux-arm64.yml` listed both types. Both AppImages contained `app-update.yml` and no `package-type` file, which would make them update as a `.deb`.
+
+Not tested yet: updating an installed 0.3 AppImage to 1.0 and then to a newer AppImage on Linux, and starting an AppImage without the sandbox.
+
 ### Concurrent downloads on 2027-01-01
 
 Local changes on `e6781ad` with `@devioarts/electron` based on `f68b8c7`. Build, lint, typecheck, 276 unit, 20 integration and 25 E2E tests passed on macOS. The two-request E2E regression failed on the original code and passed three times after the fix on macOS 27.3 arm64. The server waited for the second download to finish before sending the first response.
@@ -421,13 +427,13 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | ✅ | 🧪 | ✅ | Loopback feed on ARM64 |
+| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | ✅ | ✅ | ✅ | Loopback feed on ARM64 |
 | `update-available` event | Feed has newer version → Expected: `update-available` event with `UpdateInfo` (`version`, `releaseNotes`) | ✅ | 🧪 | ✅ | Ubuntu 1.0.1 and macOS 1.0.3 |
 | `update-not-available` event | Feed has same/older version → Expected: `update-not-available` event | ✅ | 🧪 | 🧪 | |
-| `downloadUpdate()` | After `update-available` → **downloadUpdate()** → Expected: `download-progress` events; then `update-downloaded` | 🧪 | 🧪 | 🧪 | |
+| `downloadUpdate()` | After `update-available` → **downloadUpdate()** → Expected: `download-progress` events; then `update-downloaded` | 🧪 | ✅ | ✅ | |
 | `download-progress` event | During download → Expected: repeated events with `{ bytesPerSecond, percent, transferred, total }` | 🧪 | 🧪 | 🧪 | |
 | `update-downloaded` event | After download completes → Expected: `update-downloaded` event fires | 🧪 | 🧪 | ✅ | Received 1.0.1 |
-| `quitAndInstall()` | After `update-downloaded` → **quitAndInstall()** → Expected: app quits; installer / updater runs | 🧪 | 🧪 | ✅ | System authorization and automatic relaunch |
+| `quitAndInstall()` | After `update-downloaded` → **quitAndInstall()** → Expected: app quits; installer / updater runs | 🧪 | ✅ | ✅ | System authorization and automatic relaunch |
 | `error` event | Use a missing feed URL → **checkForUpdate()** → Expected: `error` event with error message | ✅ | 🧪 | 🧪 | |
 | Disabled updater | Set `autoUpdater.enabled: false`. The bridge remains available. Both `checkForUpdate()` and `downloadUpdate()` resolve to `undefined`. | ✅ | 🧪 | 🧪 | Checked in all three packaged load modes. |
 
