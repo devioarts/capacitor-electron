@@ -75,10 +75,15 @@ class MyPlugin {
 }
 ```
 
-The call in the page rejects with an `Error` that has the same `message`. Nothing
-else arrives: Electron drops `code` and any other property you add to the error.
-If the page has to tell errors apart, return the kind of error as data, for
-example `{ success: false, error: { code: 'NOT_FOUND', message: '...' } }`.
+The call in the page rejects with an `Error` that has the same `message`. To let
+the page tell errors apart, add a text `code`:
+
+```typescript
+throw Object.assign(new Error('Item not found'), { code: 'NOT_FOUND' });
+```
+
+Without it, `error.code` is `UNKNOWN`. Errors from Node.js have their own codes,
+such as `ENOENT`. Other properties you add to the error don't reach the page.
 
 ### When the code runs
 

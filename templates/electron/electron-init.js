@@ -43,7 +43,7 @@
   var prevPlugins = (window.CapacitorCustomPlatform && window.CapacitorCustomPlatform.plugins) || {};
 
   // Mark this as the electron platform and keep third-party bridges intact.
-  window.CapacitorCustomPlatform = { name: 'electron', plugins: prevPlugins };
+  window.CapacitorCustomPlatform = { name: 'electron', plugins: Object.assign({}, prevPlugins) };
 
   // ── Build a PluginHeader entry ─────────────────────────────────────────────
   //
@@ -146,6 +146,17 @@
       return result;
     });
   }
+
+  // Third-party bridges come from the preload, where thrown errors lose their code.
+  // Call their methods through invokePlugin() instead; the rest stays as it is.
+  b.getPluginHeaders().forEach(function (header) {
+    var plugin = Object.assign({}, prevPlugins[header.name]);
+    header.methods.forEach(function (method) {
+      if (method.rtype !== 'promise') return;
+      plugin[method.name] = function (opts) { return invokePlugin(header.name + '-' + method.name, opts); };
+    });
+    window.CapacitorCustomPlatform.plugins[header.name] = plugin;
+  });
 
   // ── Built-in Capacitor plugin headers (static) ────────────────────────────
 

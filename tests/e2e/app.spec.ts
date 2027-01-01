@@ -17,6 +17,10 @@ type CapElectronBridge = {
   invoke: (channel: string, options?: unknown) => Promise<unknown>;
 };
 
+type CapacitorForE2E = {
+  nativePromise: (plugin: string, method: string, options?: unknown) => Promise<unknown>;
+};
+
 type ManagedWindowInfo = {
   id: number;
   title: string;
@@ -270,6 +274,7 @@ test('Capacitor Filesystem performs CRUD, copy, rename, and traversal protection
     const page = await getMainPage(app);
     const result = await page.evaluate(async () => {
       const api = (window as unknown as { _CapElectron: CapElectronBridge })._CapElectron;
+      const { nativePromise } = (window as unknown as { Capacitor: CapacitorForE2E }).Capacitor;
       const root = `e2e-fs-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       await api.invoke('Filesystem-mkdir', { path: root, directory: 'DATA', recursive: true });
       await api.invoke('Filesystem-writeFile', { path: `${root}/hello.txt`, directory: 'DATA', data: 'hello', encoding: 'utf8' });
@@ -279,7 +284,7 @@ test('Capacitor Filesystem performs CRUD, copy, rename, and traversal protection
       await api.invoke('Filesystem-copy', { from: `${root}/hello.txt`, to: `${root}/copy.txt`, directory: 'DATA' });
       await api.invoke('Filesystem-rename', { from: `${root}/copy.txt`, to: `${root}/renamed.txt`, directory: 'DATA' });
       const listing = await api.invoke('Filesystem-readdir', { path: root, directory: 'DATA' }) as { files: Array<{ name: string; type: string }> };
-      const traversal = await api.invoke('Filesystem-readFile', { path: '../outside.txt', directory: 'DATA', encoding: 'utf8' }).then(
+      const traversal = await nativePromise('Filesystem', 'readFile', { path: '../outside.txt', directory: 'DATA', encoding: 'utf8' }).then(
         () => 'resolved',
         (error) => String((error as Error).message ?? error),
       );
@@ -355,6 +360,7 @@ test('Capacitor Filesystem.downloadFile downloads from a local HTTP server', asy
     const page = await getMainPage(app);
     const result = await page.evaluate(async (origin) => {
       const api = (window as unknown as { _CapElectron: CapElectronBridge })._CapElectron;
+      const { nativePromise } = (window as unknown as { Capacitor: CapacitorForE2E }).Capacitor;
       const target = `e2e-download-${Date.now()}.txt`;
       const downloaded = await api.invoke('Filesystem-downloadFile', {
         url: `${origin}/download.txt`,
@@ -363,7 +369,7 @@ test('Capacitor Filesystem.downloadFile downloads from a local HTTP server', asy
       }) as { path: string; uri: string };
       const read = await api.invoke('Filesystem-readFile', { path: target, directory: 'DATA', encoding: 'utf8' }) as { data: string };
       await api.invoke('Filesystem-deleteFile', { path: target, directory: 'DATA' });
-      const rejected = await api.invoke('Filesystem-downloadFile', { url: 'file:///etc/passwd', path: target, directory: 'DATA' }).then(
+      const rejected = await nativePromise('Filesystem', 'downloadFile', { url: 'file:///etc/passwd', path: target, directory: 'DATA' }).then(
         () => 'resolved',
         (error) => String((error as Error).message ?? error),
       );
@@ -548,8 +554,8 @@ test('Browser bridge rejects unsafe URLs', async () => {
   try {
     const page = await getMainPage(app);
     const result = await page.evaluate(async () => {
-      const api = (window as unknown as { _CapElectron: CapElectronBridge })._CapElectron;
-      const rejected = await api.invoke('Browser-open', { url: 'javascript:alert(1)' }).then(
+      const { nativePromise } = (window as unknown as { Capacitor: CapacitorForE2E }).Capacitor;
+      const rejected = await nativePromise('Browser', 'open', { url: 'javascript:alert(1)' }).then(
         () => 'resolved',
         (error) => String((error as Error).message ?? error),
       );
@@ -557,6 +563,33 @@ test('Browser bridge rejects unsafe URLs', async () => {
     });
 
     expect(result.rejected).toContain('Browser.open only supports http/https URLs');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a failed Capacitor plugin call reaches the page with its error code', async () => {
+  const app = await launchApp();
+  try {
+    const page = await getMainPage(app);
+    const error = await page.evaluate(async () => {
+      const { nativePromise } = (window as unknown as { Capacitor: CapacitorForE2E }).Capacitor;
+      try {
+        await nativePromise('Device', 'getInfo', 'not an object');
+        return null;
+      } catch (err) {
+        const { message, code, method, platform } = err as Error & { code?: string; method?: string; platform?: string };
+        return { isError: err instanceof Error, message, code, method, platform };
+      }
+    });
+
+    expect(error).toEqual({
+      isError: true,
+      message: 'Options must be a plain object',
+      code: 'INVALID_PARAMS',
+      method: 'getInfo',
+      platform: 'electron',
+    });
   } finally {
     await app.close();
   }

@@ -12,9 +12,9 @@ Desktop-only APIs are under `window.Electron`. They come from `@devioarts/electr
 
 ## Errors
 
-A method that fails rejects with an `Error` that has only a readable `message`. Electron drops the other properties when the error passes to the page, so `error.code` is `undefined` and `isIpcError(error)` is always `false` there.
+A method that fails rejects with an object that has `name`, `code` and `message`. It isn't an `Error` instance and has no `stack`, so check `error.code`, not `instanceof Error`. Capacitor plugins do reject with a real `Error`.
 
-To find out what kind of error it was, call the same method under `window.Electron.safe`. It never rejects and returns the data or an error with a `code`:
+To get a result instead of an exception, call the same method under `window.Electron.safe`. It never rejects and returns the data or the error:
 
 ```ts
 const result = await window.Electron.safe.autoLaunch.isEnabled();
@@ -22,7 +22,7 @@ if (result.ok) console.log(result.data);
 else console.log(result.error.code); // 'UNSUPPORTED_OS' on Linux
 ```
 
-The codes are `FORBIDDEN`, `VALIDATION`, `NOT_CONFIGURED`, `UNSUPPORTED_OS`, `RUNTIME` and `UNKNOWN`, explained in the [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md#errors). Where this page names a code, you get it only from `safe`.
+The codes are `FORBIDDEN`, `VALIDATION`, `NOT_CONFIGURED`, `UNSUPPORTED_OS`, `RUNTIME` and `UNKNOWN`, explained in the [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md#errors).
 
 For per-namespace macOS, Windows, and Linux support, see [platform-support.md](platform-support.md).
 

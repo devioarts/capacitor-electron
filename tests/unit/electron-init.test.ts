@@ -87,3 +87,28 @@ describe('electron-init nativePromise', () => {
     )).resolves.toBe(expected);
   });
 });
+
+describe('electron-init third-party bridges', () => {
+  it('rejects with the code through CapacitorCustomPlatform and keeps the other functions', async () => {
+    const addListener = () => 'id';
+    const window = {
+      CapacitorCustomPlatform: { plugins: Object.freeze({ MyPlugin: Object.freeze({ doThing: () => undefined, addListener }) }) },
+      _CapElectron: {
+        getPluginHeaders: () => [{
+          name: 'MyPlugin',
+          methods: [{ name: 'doThing', rtype: 'promise' }, { name: 'addListener', rtype: 'callback' }],
+        }],
+        invoke: (channel: string) => Promise.resolve({
+          success: false,
+          __capacitorElectronPluginError: true,
+          error: { code: 'NOT_FOUND', message: channel },
+        }),
+      },
+    };
+    vm.runInNewContext(readFileSync(join(process.cwd(), 'templates/electron/electron-init.js'), 'utf-8'), { URL, window });
+
+    const plugin = window.CapacitorCustomPlatform.plugins.MyPlugin as unknown as Record<string, () => unknown>;
+    await expect(plugin['doThing']()).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'MyPlugin-doThing' });
+    expect(plugin['addListener']).toBe(addListener);
+  });
+});

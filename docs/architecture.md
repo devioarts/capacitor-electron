@@ -104,10 +104,11 @@ Main process (Node.js)
 System APIs exposed as `window.Electron.*` reject failed `ipcRenderer.invoke()`
 calls directly. Plugin methods registered through `registerPlugin()` take one
 extra internal step: main returns a structured failure object with
-Capacitor-style metadata, and the preload converts that object back into a
-rejected Promise. Errors then pass through `contextBridge`, which keeps only
-the `message`: `code`, `method`, `platform`, and `details` don't reach the page.
-`window.Electron.safe` returns its errors as data, so it keeps the `code`.
+Capacitor-style metadata, the preload passes it on as data, and
+`electron-init.js` turns it into a rejected Promise in the page. The preload
+can't throw it, because `contextBridge` copies only the `message` of an `Error`.
+`window.Electron.*` has no script in the page, so it rejects with a plain object
+instead.
 
 ---
 

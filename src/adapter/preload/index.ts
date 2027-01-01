@@ -216,7 +216,9 @@ export function createCapacitorPreloadBridge(options: CreateCapacitorPreloadBrid
     getPluginHeaders: () => pluginHeaders,
     getBuiltinCapacitorConfig: () => builtinCapacitorConfig,
     getCapacitorFileSrcConfig: () => capacitorFileSrcConfig,
-    invoke: (channel: string, opts: unknown) => invokePlugin(channel, opts),
+    // Returns marked failures as data: contextBridge keeps only the message of a thrown error,
+    // so electron-init.js creates the Error with its code in the page.
+    invoke: (channel: string, opts: unknown) => ipcRenderer.invoke(channel, opts ?? {}),
     nativeCallback: (
       pluginName: string,
       methodName: string,

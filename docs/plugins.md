@@ -40,7 +40,9 @@ Code that treats every native platform as a phone needs a check for `'electron'`
 
 ## Errors
 
-Plugin methods reject with an `Error`, so the same `try`/`catch` works on every platform. On Electron, an error from the native side has only a `message`. Its `code` is `undefined`, even for plugins that set one on iOS and Android, so don't depend on it in shared code.
+Plugin methods reject with an `Error` that has a `message` and a `code`, as on mobile, so the same `try`/`catch` works on every platform. On Electron it also has `method` and `platform`.
+
+A plugin can set its own `code`. Without one, the code is `UNKNOWN`. The built-in plugins above don't set the codes that their iOS and Android versions use, such as those of `@capacitor/filesystem`, so don't compare these in shared code. `INVALID_PARAMS` means that the options weren't an object, `FORBIDDEN` that the call came from a page outside your app.
 
 When a plugin has no Electron or web implementation, Capacitor itself rejects, with the code `UNIMPLEMENTED`.
 

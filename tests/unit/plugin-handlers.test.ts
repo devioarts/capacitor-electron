@@ -197,3 +197,19 @@ it('answers the synchronous preload calls of an untrusted page', () => {
     setIpcSenderCheck(() => true);
   }
 });
+
+describe('registerPlugin errors', () => {
+  it("keeps the error's own string code and uses UNKNOWN otherwise", async () => {
+    const { registerPlugin } = await import('../../src/adapter/main/capacitor-plugin-ipc.js');
+    const fail = (error: unknown) => () => { throw error; };
+    registerPlugin('CodeTest', {
+      own: fail(Object.assign(new Error('gone'), { code: 'NOT_FOUND' })),
+      numeric: fail(Object.assign(new Error('odd'), { code: 5 })),
+      empty: fail(null),
+    }, ['own', 'numeric', 'empty']);
+
+    expect(await call('CodeTest-own')).toMatchObject({ error: { code: 'NOT_FOUND', message: 'gone', method: 'own' } });
+    expect(await call('CodeTest-numeric')).toMatchObject({ error: { code: 'UNKNOWN', message: 'odd' } });
+    expect(await call('CodeTest-empty')).toMatchObject({ error: { code: 'UNKNOWN', message: 'null' } });
+  });
+});

@@ -49,9 +49,9 @@ export function emitPluginEvent(pluginClass: string, eventType: string, data?: u
  * For each method in `methods`, registers an `ipcMain.handle` handler on the
  * channel `{pluginClass}-{method}`. The options argument must be a plain JSON
  * object; errors thrown by the implementation are caught and returned as a
- * structured failure object marked with `__capacitorElectronPluginError`. The
- * preload bridge converts only those marked failures back into rejected
- * Promises, so normal plugin data like `{ success: false }` is delivered
+ * structured failure object marked with `__capacitorElectronPluginError`, with
+ * the error's own string `code` if it has one. electron-init.js converts only
+ * those marked failures back into rejected Promises in the page, so normal plugin data like `{ success: false }` is delivered
  * unchanged.
  */
 export function registerPlugin(
@@ -73,7 +73,12 @@ export function registerPlugin(
           opts ?? {},
         );
       } catch (err) {
-        return pluginFailure(method, 'UNKNOWN', err instanceof Error ? err.message : String(err));
+        const code = (err as { code?: unknown } | null | undefined)?.code;
+        return pluginFailure(
+          method,
+          typeof code === 'string' && code ? code : 'UNKNOWN',
+          err instanceof Error ? err.message : String(err),
+        );
       }
     });
   }
