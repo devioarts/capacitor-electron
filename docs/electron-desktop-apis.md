@@ -12,13 +12,17 @@ Desktop-only APIs are under `window.Electron`. They come from `@devioarts/electr
 
 ## Errors
 
-Methods reject with an `IpcError` whose `code` is `FORBIDDEN`, `VALIDATION`, `NOT_CONFIGURED`, `UNSUPPORTED_OS`, `RUNTIME` or `UNKNOWN`. To get a result instead of an exception, call the same method under `window.Electron.safe`:
+A method that fails rejects with an `Error` that has only a readable `message`. Electron drops the other properties when the error passes to the page, so `error.code` is `undefined` and `isIpcError(error)` is always `false` there.
+
+To find out what kind of error it was, call the same method under `window.Electron.safe`. It never rejects and returns the data or an error with a `code`:
 
 ```ts
 const result = await window.Electron.safe.autoLaunch.isEnabled();
 if (result.ok) console.log(result.data);
 else console.log(result.error.code); // 'UNSUPPORTED_OS' on Linux
 ```
+
+The codes are `FORBIDDEN`, `VALIDATION`, `NOT_CONFIGURED`, `UNSUPPORTED_OS`, `RUNTIME` and `UNKNOWN`, explained in the [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md#errors). Where this page names a code, you get it only from `safe`.
 
 For per-namespace macOS, Windows, and Linux support, see [platform-support.md](platform-support.md).
 
@@ -341,7 +345,7 @@ Official reference: Electron [BrowserWindow](https://electronjs.org/docs/latest/
 | `startFileDrag()` | Dragging a file out of the window |
 | `getDeviceId()`, `getPlatform()`, `onAppStateChange()` | Installation id, operating system, app focus |
 
-The [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md) has examples. To add your own methods to `window.Electron`, see [Customizing the main process](https://github.com/devioarts/electron/blob/main/docs/customization.md).
+The [API guide](https://github.com/devioarts/electron/blob/main/docs/api.md) has examples. To call your own main-process code from the page, [write a plugin](electron-plugin-guide.md). Don't add handlers to `electron/main.ts` or `electron/preload.ts` as the guides of `@devioarts/electron` describe, because `cap-electron upgrade` replaces these files.
 
 ## Supported operating systems
 

@@ -40,7 +40,9 @@ Code that treats every native platform as a phone needs a check for `'electron'`
 
 ## Errors
 
-Plugin methods reject with an `Error` that has `code`, `message`, `method` and `platform`, so the same `try`/`catch` works on every platform. Without an Electron or web implementation, Capacitor rejects with the code `UNIMPLEMENTED`.
+Plugin methods reject with an `Error`, so the same `try`/`catch` works on every platform. On Electron, an error from the native side has only a `message`. Its `code` is `undefined`, even for plugins that set one on iOS and Android, so don't depend on it in shared code.
+
+When a plugin has no Electron or web implementation, Capacitor itself rejects, with the code `UNIMPLEMENTED`.
 
 ## Plugins and `window.Electron`
 

@@ -105,10 +105,9 @@ System APIs exposed as `window.Electron.*` reject failed `ipcRenderer.invoke()`
 calls directly. Plugin methods registered through `registerPlugin()` take one
 extra internal step: main returns a structured failure object with
 Capacitor-style metadata, and the preload converts that object back into a
-rejected Promise. This keeps renderer error handling consistent across
-`window.Electron.*`, built-in Capacitor plugins, and third-party Electron
-plugins while preserving `code`, `method`, `platform`, and `details` on the
-thrown `Error`.
+rejected Promise. Errors then pass through `contextBridge`, which keeps only
+the `message`: `code`, `method`, `platform`, and `details` don't reach the page.
+`window.Electron.safe` returns its errors as data, so it keeps the `code`.
 
 ---
 

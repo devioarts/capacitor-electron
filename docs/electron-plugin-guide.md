@@ -75,12 +75,21 @@ class MyPlugin {
 }
 ```
 
-The main-process registry catches thrown errors and records a structured payload
-with `code`, `message`, `platform`, `method`, and `details`. The preload bridge
-then converts that payload back into a rejected Promise. This extra internal
-step keeps Capacitor-style metadata available while making renderer calls behave
-like `window.Electron.*`: use `try/catch` or `.catch()` rather than checking for
-`{ success: false }` in normal app code.
+The call in the page rejects with an `Error` that has the same `message`. Nothing
+else arrives: Electron drops `code` and any other property you add to the error.
+If the page has to tell errors apart, return the kind of error as data, for
+example `{ success: false, error: { code: 'NOT_FOUND', message: '...' } }`.
+
+### When the code runs
+
+`electron/main.ts` imports `capacitor-plugins/user/main.ts` first, so your methods
+are ready before the page loads. Don't register plugins in `onReady()` in
+`electron/user/main-user.ts`. It runs after the page has loaded, and earlier calls
+would fail.
+
+The app isn't ready at that point and its data folder isn't set yet. Call
+`app.getPath('userData')` and other Electron functions inside your methods or after
+`app.whenReady()`, not at the top of the file.
 
 ---
 

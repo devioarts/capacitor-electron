@@ -68,6 +68,8 @@ Then build again.
 
 **`electron-builder not found`.** Install it in the project root, not in `electron/`.
 
+**`Cannot compute electron version from installed node modules`.** With pnpm, Electron has to be installed in the project root too, see [Install](getting-started.md#1-install).
+
 **The Linux build asks for `homepage` or an email.** Add them to the root `package.json`, see [Before the first build](packaging.md#before-the-first-build).
 
 **The packaged app shows an empty window.** Check that `app.distDir` in `electron.config.ts` and `files` in `electron-builder.config.ts` contain your `webDir`. With `loadMode: 'file'`, the web build needs relative paths.

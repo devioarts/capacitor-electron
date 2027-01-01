@@ -24,6 +24,14 @@ npm install --save-dev @devioarts/capacitor-electron electron-builder@^26.18.1
 
 Keep both in `devDependencies`. Everything in `dependencies` is shipped with the app, so they would add a second copy of Electron to the installer.
 
+With pnpm, also install Electron in the project root, in the same version as in `electron/package.json`. `cap-electron build` needs it there, and pnpm doesn't make the dependencies of other packages available:
+
+```bash
+pnpm add -D electron@45.8.3
+```
+
+We have tested only npm.
+
 ## 2. Add Electron
 
 ```bash
