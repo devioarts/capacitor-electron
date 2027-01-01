@@ -76,13 +76,17 @@ On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 a
 
 Changes on `e6781ad` with `@devioarts/electron` `0e4ca61`, macOS 27.3 arm64. Lint, typecheck, 278 unit, 20 integration and 25 E2E tests passed. Two real 0.3.0 projects were converted with `cap-electron upgrade`, one in file mode with these commits and one in protocol mode with `@devioarts/electron` `f68b8c7`. Both packaged 1.0 apps read their SQLite, Preferences, secure storage, files, localStorage and IndexedDB data. `upgrade` named the missing homepage and the AppImage notes. `cap-electron build linux` stopped without a homepage and, with one, created `.deb` and AppImage for x64 and arm64. `latest-linux.yml` and `latest-linux-arm64.yml` listed both types. Both AppImages contained `app-update.yml` and no `package-type` file, which would make them update as a `.deb`.
 
-Not tested yet: updating an installed 0.3 AppImage to 1.0 and then to a newer AppImage on Linux, and starting an AppImage without the sandbox.
+On the Ubuntu 26.04 ARM64 VM, `0c86756` with `@devioarts/electron` `0e4ca61` and a local feed:
+
+- An installed 0.3.0 AppImage updated to 1.0.0 and then to 1.0.1. Each time it downloaded the AppImage and kept its data.
+- The AppImage started without the sandbox and logged the warning once.
+- The `.deb` ran with the sandbox and updated to 1.0.1.
 
 ### Concurrent downloads on 2027-01-01
 
 Local changes on `e6781ad` with `@devioarts/electron` based on `f68b8c7`. Build, lint, typecheck, 276 unit, 20 integration and 25 E2E tests passed on macOS. The two-request E2E regression failed on the original code and passed three times after the fix on macOS 27.3 arm64. The server waited for the second download to finish before sending the first response.
 
-In separate tests on macOS (unsigned packaged app) and Ubuntu 26.04 ARM64 (development app), three requests to the same URL finished in order 3, 1, 2. Direct downloads and HTTP 302 redirects passed with Electron 45.8.3. IDs, original URLs, paths and file contents matched. No internal fragments reached the server. Windows was not retested for this change.
+In separate tests on macOS (unsigned packaged app) and Ubuntu 26.04 ARM64 (development app), three requests to the same URL finished in order 3, 1, 2. Direct downloads and HTTP 302 redirects passed with Electron 45.8.3. IDs, original URLs, paths and file contents matched. No internal fragments reached the server. On the Windows 11 ARM64 VM, three simultaneous downloads of one URL passed in both packages with `0c86756` and `@devioarts/electron` `0e4ca61`.
 
 ### Follow-up checks on 2027-01-01
 
@@ -269,7 +273,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 |---------|-----------------|-------|-----|-----|-------|
 | `start(url)` — default save path | Downloads → enter URL → **start (no path)** → Expected: file saved to default downloads folder; `started` event logged | ✅ | ✅ | ✅ | |
 | `start(url, savePath)` — explicit path | Enter URL + absolute save path → **start()** → Expected: file saved exactly at specified path | ✅ | ✅ | ✅ | |
-| Concurrent same-URL downloads | Start multiple downloads of the same URL with distinct save paths. Return responses out of order and verify each ID, URL, path and file body. | ✅ | 🧪 | ✅ | Tested direct responses and redirects on macOS and Ubuntu ARM64. |
+| Concurrent same-URL downloads | Start multiple downloads of the same URL with distinct save paths. Return responses out of order and verify each ID, URL, path and file body. | ✅ | ✅ | ✅ | Tested direct responses and redirects on macOS and Ubuntu ARM64. |
 | `started` event | Start any download → Expected: `started` event logged with `id`, `url`, `savePath`, `totalBytes` | ✅ | ✅ | ✅ | |
 | `updated` events (progress) | Download a large file → Expected: repeated `updated` events with increasing `receivedBytes` and `percent` | ✅ | ✅ | ✅ | |
 | `completed` event | After full download → Expected: `completed` event with final `savePath` | ✅ | ✅ | ✅ | |
