@@ -50,6 +50,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `LocalNotifications.update()`, `cancelAll()`, `getAll()`, `getByIds()` and `removeDeliveredNotificationsById()` (`@capacitor/local-notifications` 8.3+), and a no-op `App.toggleEdgeGestureHandler()` (`@capacitor/app` 9).
 
 ### Fixed
+- Failed Capacitor plugin calls reach the page with their `code`, `method` and `platform`, not only with the message. A text `code` that a plugin sets on its error is kept instead of being replaced by `UNKNOWN`.
+- macOS builds of new and converted projects also create the `.zip` that automatic updates download. Add `'zip'` to `mac.target` in existing `electron-builder.config.ts` files.
 - Concurrent downloads of the same URL now keep their own save paths even when the second response arrives first.
 - On Windows, quitting Electron during `cap-electron run` or `open` now stops the esbuild watchers and the dev server started by that session.
 - `cap-electron run` and `open` ignore identical build output, preventing an extra Electron restart when the first watch build finishes.

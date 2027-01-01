@@ -82,7 +82,7 @@ Then build again.
 
 **Nothing happens after `checkForUpdate()`.** The updater works only in the packaged app with `autoUpdater.enabled: true`. Listen to the `error` event, because the method itself doesn't report failed checks.
 
-**Updates fail on macOS.** The app must be signed and the build must contain a `.zip`. See [Updates](packaging.md#updates).
+**Updates fail on macOS.** The app must be signed and the release must contain the `.zip` and `latest-mac.yml`. See [Updates](packaging.md#updates).
 
 **User data is gone after an update.** The app is probably looking in another place. Check whether `appName`, `userDataName`, `appId`, `loadMode` or `protocol.scheme` changed since the last release, and change it back. The old data is still on the disk. See [App data folder](configuration.md#app-data-folder).
 

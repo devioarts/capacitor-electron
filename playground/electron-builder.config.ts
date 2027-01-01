@@ -17,7 +17,7 @@ const config: Configuration = {
     schemes: ['capelectron'],
   },
   mac: {
-    target: ['dmg'],
+    target: ['dmg', 'zip'],
     icon: 'public/assets/icon.png',
     extendInfo: { NSUserNotificationAlertStyle: 'alert' },
   },

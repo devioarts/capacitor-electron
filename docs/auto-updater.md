@@ -25,14 +25,7 @@ publish: {
 
 See the [electron-builder publish docs](https://www.electron.build/v26/docs/publish/) for S3, generic HTTP server, and other providers.
 
-**macOS:** the app must be signed, and the build needs a `.zip` next to the `.dmg`, because the updater downloads the `.zip`. The default configuration builds only the `.dmg`:
-
-```typescript
-// electron-builder.config.ts
-mac: {
-  target: ['dmg', 'zip'],
-},
-```
+**macOS:** the app must be signed, and the build needs `'zip'` in `mac.target` of `electron-builder.config.ts`, because the updater downloads the `.zip`, not the `.dmg`. New and converted projects build both.
 
 We haven't tested downloading and installing an update on macOS yet.
 

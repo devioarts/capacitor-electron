@@ -138,7 +138,8 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     mac: compact({
       category: 'public.app-category.utilities',
       icon: icons.mac,
-      target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
+      // The updater downloads the zip.
+      target: [{ target: 'dmg', arch: ['arm64', 'x64'] }, { target: 'zip', arch: ['arm64', 'x64'] }],
     }),
     win: compact({
       icon: icons.win,
@@ -166,9 +167,15 @@ export function convertLegacyConfig(root: string, capacitorConfig: Json, meta: A
     },
   }), overrides);
 
+  const targetNames = (target: unknown): string[] => (Array.isArray(target) ? target : [target])
+    .map((entry) => String(record(entry)['target'] ?? entry).toLowerCase());
+  const macTargets = targetNames(record(builderConfig['mac'])['target']);
+  if (macTargets.includes('dmg') && !macTargets.includes('zip')) {
+    notes.push("Add 'zip' to mac.target in electron-builder.config.ts if the app updates itself on macOS. The updater downloads the .zip, not the .dmg.");
+  }
+
   const linux = record(builderConfig['linux']);
-  const targets = (Array.isArray(linux['target']) ? linux['target'] : [linux['target']])
-    .map((target) => String(record(target)['target'] ?? target).toLowerCase());
+  const targets = targetNames(linux['target']);
   if (record(overrides['linux'])['target'] === undefined) {
     notes.push('Linux builds now create a .deb besides the AppImage. Keep AppImage in linux.target and publish both: apps installed as AppImage, the 0.3 default, can only update to another AppImage.');
   }

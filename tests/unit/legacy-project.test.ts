@@ -140,6 +140,14 @@ describe('convertLegacyConfig', () => {
     expect(notes.join()).toContain('builder.files');
   });
 
+  it('builds the zip that macOS updates need, and warns when an override leaves it out', () => {
+    const { builderConfig, notes } = convert();
+    expect(builderConfig['mac']).toMatchObject({ target: [{ target: 'dmg' }, { target: 'zip' }] });
+    expect(notes.join()).not.toContain('mac.target');
+    expect(convert({ builder: { mac: { target: 'dmg' } } }).notes.join()).toContain('mac.target');
+    expect(convert({ builder: { mac: { target: ['dmg', { target: 'zip' }] } } }).notes.join()).not.toContain('mac.target');
+  });
+
   it('uses the neutral icon only for platforms without their own, and warns about an uninstaller icon', () => {
     expect(convert().builderConfig['icon']).toBe('assets/icon.png');
     write('electron/assets/icon.icns');

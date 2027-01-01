@@ -8,7 +8,7 @@ The command builds your web app with its `build` script, bundles the Electron so
 
 | System | Default installer | Architectures |
 |---|---|---|
-| macOS | `.dmg` | x64, arm64 |
+| macOS | `.dmg`, and `.zip` for updates | x64, arm64 |
 | Windows | `.exe` (NSIS) | x64, arm64 |
 | Linux | `.deb` | x64, arm64 |
 
@@ -106,7 +106,7 @@ To run the app in development on Ubuntu, see [Linux setup](../README.md#linux-se
 
 | System | Requirement |
 |---|---|
-| macOS | A signed app, and `mac.target: ['dmg', 'zip']`. The updater downloads the `.zip`; the default configuration builds only the `.dmg`. |
+| macOS | A signed app and the `.zip`, which the updater downloads. Keep `'zip'` in `mac.target`. |
 | Windows | The default NSIS installer |
 | Linux | The same package type as the installed one. Installing a `.deb` asks for administrator rights. |
 
