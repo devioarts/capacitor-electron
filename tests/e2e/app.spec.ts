@@ -698,6 +698,58 @@ test('downloads bridge saves a local HTTP download and emits completion', async 
   }
 });
 
+test('concurrent downloads of one URL keep their paths when responses arrive in reverse order', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'same-url-'));
+  const replies: import('http').ServerResponse[] = [];
+  const server = createServer((req, res) => {
+    if (req.url !== '/file?key=a%2Fb') return res.writeHead(404).end();
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store');
+    replies.push(res);
+  });
+  const app = await launchApp();
+  try {
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Missing fixture port');
+    const url = `http://127.0.0.1:${address.port}/file?key=a%2Fb#original`;
+    const page = await getMainPage(app);
+    const completed = await page.evaluateHandle(() => {
+      const events: { id: string; savePath?: string }[] = [];
+      (window as unknown as { Electron: ElectronBridgeForE2E }).Electron.downloads.on(event => {
+        if (event.type === 'completed') events.push(event.data);
+      });
+      return events;
+    });
+    const start = (name: string) => page.evaluate(
+      opts => (window as unknown as { Electron: ElectronBridgeForE2E }).Electron.downloads.start(opts),
+      { url, savePath: path.join(dir, name) },
+    );
+    const first = await start('first.bin');
+    await expect.poll(() => replies.length).toBe(1);
+    const second = await start('second.bin');
+    await expect.poll(() => replies.length).toBe(2);
+
+    replies[1].end('second');
+    await expect.poll(() => completed.evaluate(events => events.length)).toBe(1);
+    replies[0].end('first');
+    await expect.poll(() => completed.evaluate(events => events.length)).toBe(2);
+
+    expect(first.id).not.toBe(second.id);
+    expect(await completed.jsonValue()).toMatchObject([
+      { id: second.id, url, savePath: path.join(dir, 'second.bin') },
+      { id: first.id, url, savePath: path.join(dir, 'first.bin') },
+    ]);
+    expect(fs.readFileSync(path.join(dir, 'first.bin'), 'utf8')).toBe('first');
+    expect(fs.readFileSync(path.join(dir, 'second.bin'), 'utf8')).toBe('second');
+  } finally {
+    server.closeAllConnections();
+    await closeServer(server);
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('power save blocker bridge starts, reports, and stops blockers', async () => {
   const app = await launchApp();
   try {

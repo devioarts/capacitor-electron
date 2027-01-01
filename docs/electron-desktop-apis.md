@@ -81,12 +81,13 @@ const download = await window.Electron.downloads.start({ url: 'https://example.c
 
 Download events include `started`, `updated`, and one final outcome event: `completed`, `cancelled`, or `interrupted`. Active downloads can be paused, resumed, or cancelled by id.
 
-Known limitation: download requests are correlated with Electron
-`will-download` events by URL and FIFO order. This keeps the bridge simple and
-avoids mutating the requested URL, but two concurrent downloads of the same URL
-from the same session can be ambiguous if they use different `savePath` values.
-Avoid starting duplicate same-URL downloads at the same time when the destination
-path matters.
+You can start several downloads of the same URL in parallel. Give each a distinct
+`savePath` and use the returned `id` to track events. Redirects and response order
+do not change which file belongs to each request.
+
+The bridge reports the original URL, including its fragment. Native Electron
+listeners see an internal fragment on the initial request URL. The HTTP server
+receives the original path and query.
 
 ## External commands
 

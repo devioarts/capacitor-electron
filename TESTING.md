@@ -1,6 +1,6 @@
 # Feature Testing Tracker
 
-> Version: **1.0.0 (unreleased)** | Updated: 2026-12-31
+> Version: **1.0.0 (unreleased)** | Updated: 2027-01-01
 
 ## How to test
 
@@ -47,7 +47,7 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 
 | Check | macOS (Apple Silicon) | Windows 11 ARM (VM) | Ubuntu 26.04 ARM (VM) |
 |---|---|---|---|
-| Unit, integration and E2E tests | ✅ 276 / 20 / 24 (local changes below) | 🧪 | 🧪 |
+| Unit, integration and E2E tests | ✅ 276 / 20 / 25 with the local download fix | ⚠️ 275 / 18 / 24 passed with a preparation workaround | ⚠️ 276 / 20 / 22 passed, 2 E2E failures |
 | Packaged app installs and starts | ✅ Capacitor 8 and 9, unpacked app ¹ | ✅ | ✅ |
 | SQLite, Preferences, secure storage and files after a restart | ✅ ¹ | ✅ | ✅ |
 | Conversion from 0.3 with data | ✅ ¹ | ✅ | ✅ |
@@ -71,6 +71,24 @@ Use a clean system or a virtual machine with a snapshot. Install the packaged ap
 | `window.Electron.notifications` | `action` with index 1 | `reply` with `testen` | `click` |
 
 On 2026-12-31, lint, typecheck and all three suites passed on macOS 27.3 arm64 at `eea0474` with `@devioarts/electron` `46cc370`. The local Filesystem test checked the empty path with `resolveRemovablePath` directly, without calling `rmdir`.
+
+### Concurrent downloads on 2027-01-01
+
+Local changes on `e6781ad` with `@devioarts/electron` based on `f68b8c7`. Build, lint, typecheck, 276 unit, 20 integration and 25 E2E tests passed on macOS. The two-request E2E regression failed on the original code and passed three times after the fix on macOS 27.3 arm64. The server waited for the second download to finish before sending the first response.
+
+In separate tests on macOS (unsigned packaged app) and Ubuntu 26.04 ARM64 (development app), three requests to the same URL finished in order 3, 1, 2. Direct downloads and HTTP 302 redirects passed with Electron 45.8.3. IDs, original URLs, paths and file contents matched. No internal fragments reached the server. Windows was not retested for this change.
+
+### Follow-up checks on 2027-01-01
+
+Tested `e6781ad` with `@devioarts/electron` `f68b8c7` and Electron 45.8.3. On macOS 27.3 arm64, build, lint, typecheck and all 320 tests passed.
+
+The ARM64 VMs used fresh archives of both commits and Node 24.17.0. On Windows 11 build 26200, the adapter build passed with the standalone dependency compiled directly by tsc. Windows skipped one unit test and two npm failure recovery cases in the CLI integration suite. Stock E2E preparation failed with EINVAL when spawning npm.cmd. Enabling shell execution for the fixed npm and npx calls in a temporary copy of tests/e2e/prepare.ts let all 24 E2E tests pass with unchanged assertions. No processes from the temporary projects or listeners on 5183 or 5187 remained after the Windows runs.
+
+On Ubuntu 26.04 ARM64 with GNOME Wayland at 1280×800, build, unit and integration passed. Two of 24 E2E tests failed. The 1200×800 window reported maximized at startup. The final test expected a boolean from autoLaunch.isEnabled(), which rejects as unsupported on Linux. A separate probe in the temporary copy asserted that rejection and then verified login settings, displays and idle state on Wayland and Xvfb. The original window test passed on a 1920×1080 Xvfb display. The display size and window manager both changed. With only the Linux autoLaunch expectation adjusted, the full Xvfb run passed all 24 tests. After both suites, neither test port had a listener and no process referenced the temporary project directories.
+
+An unsigned macOS test app used the Capacitor adapter, preload and separate profiles. Protocol, server and file modes all loaded with the sandbox enabled. Both protocol handlers sent CSP on the page and a missing asset before the session listener modified headers. The default handler supplied one policy in the renderer. With `handle`, the policy appeared twice. Hashed key storage used the mock keychain. With a fixed protocol origin and profile, Preferences persisted across relaunch in both configurations. Only the native plugin created preferences.json.
+
+The same app at 1.0.2 checked a local HTTP feed with automatic downloads off. The renderer received checking-for-update followed by update-not-available for 1.0.2, update-available with release notes for 1.0.3, or error for HTTP 404. No macOS download or installation was attempted. In a separate download test, returning the second response first swapped file contents for two simultaneous requests to the same URL on both runs.
 
 ### Windows 11 ARM64 VM, 2026-12-31 to 2027-01-01
 
@@ -202,7 +220,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | `get(key)` existing | After `set()` → **get(same key)** → Expected: returns exact stored value | ✅ | ✅ | ✅ | |
 | `get(key)` nonexistent | **get()** on unknown key → Expected: returns `null` or `undefined` | ✅ | ✅ | ✅ | |
 | `keys()` | Store multiple keys → **keys()** → Expected: array listing all stored key names | ✅ | ✅ | ✅ | |
-| `keys()` with hashed key mode | Set `app.security.secureStorageKeys: 'hashed'` before first write → store a key → **keys()** → Expected: promise rejects with an explanatory error; `get(originalKey)` still works | 🧪 | 🧪 | 🧪 | Hashed mode does not store original key names, so listing usable keys is unsupported |
+| `keys()` with hashed key mode | Set `security.secureStorageKeys: 'hashed'` before the first write. Store a value, read it by key and check that `keys()` rejects with an explanatory error. | ✅ | 🧪 | 🧪 | Hashed mode does not store original key names, so listing usable keys is unsupported |
 | `remove(key)` | After `set()` → **remove(key)** → `get(key)` → Expected: `null` | ✅ | ✅ | ✅ | |
 | `clear()` | Store multiple entries → **clear()** → `keys()` → Expected: empty array | ✅ | ✅ | ✅ | |
 | Persistence across restarts | `set(key, value)` → quit app → relaunch → `get(key)` → Expected: value still present | ✅ | ✅ | ✅ | |
@@ -216,7 +234,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
 | `getConfiguredSchemes()` | Protocols → **getConfiguredSchemes()** → Expected: array of custom scheme names from config | ✅ | ✅ | ✅ | |
-| `isProtocolHandled(scheme)` | Enter scheme → **isProtocolHandled()** → Expected: `true` if intercepted by app; `false` otherwise | 🧪 | 🧪 | ✅ | |
+| `isProtocolHandled(scheme)` | Enter scheme → **isProtocolHandled()** → Expected: `true` if intercepted by app; `false` otherwise | ✅ | 🧪 | ✅ | True for the app scheme in protocol mode, false in server and file modes and for an unregistered scheme. |
 | `isDefaultProtocolClient(scheme)` | → Expected: `true` if this app is OS-level default handler | ✅ | ✅ | ✅ | Windows: packaged build required |
 | `setAsDefaultProtocolClient(scheme)` | → Expected: returns `true`; OS routes scheme to this app | ✅ | ✅ | ✅ | Windows: packaged build required · Linux: depends on DE |
 | `removeAsDefaultProtocolClient(scheme)` | After `setAsDefault` → **remove** → Expected: returns `true`; OS handler removed | 🧪 | 🧪 | ✅ | |
@@ -245,7 +263,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 |---------|-----------------|-------|-----|-----|-------|
 | `start(url)` — default save path | Downloads → enter URL → **start (no path)** → Expected: file saved to default downloads folder; `started` event logged | ✅ | ✅ | ✅ | |
 | `start(url, savePath)` — explicit path | Enter URL + absolute save path → **start()** → Expected: file saved exactly at specified path | ✅ | ✅ | ✅ | |
-| Concurrent same-URL downloads | Start the same URL twice at the same time with different save paths → Expected: not guaranteed; current bridge correlates by URL FIFO, so avoid this pattern when destination metadata matters | 🧪 | 🧪 | 🧪 | Known limitation |
+| Concurrent same-URL downloads | Start multiple downloads of the same URL with distinct save paths. Return responses out of order and verify each ID, URL, path and file body. | ✅ | 🧪 | ✅ | Tested direct responses and redirects on macOS and Ubuntu ARM64. |
 | `started` event | Start any download → Expected: `started` event logged with `id`, `url`, `savePath`, `totalBytes` | ✅ | ✅ | ✅ | |
 | `updated` events (progress) | Download a large file → Expected: repeated `updated` events with increasing `receivedBytes` and `percent` | ✅ | ✅ | ✅ | |
 | `completed` event | After full download → Expected: `completed` event with final `savePath` | ✅ | ✅ | ✅ | |
@@ -259,7 +277,7 @@ Run all commands from the Capacitor project root. Requires a valid Capacitor pro
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `getPrinters()` | Print → **getPrinters()** → Expected: array of printer objects; at minimum the system default printer listed | 🧪 | ✅ | 🧪 | Returns empty array if no printers installed |
+| `getPrinters()` | Print → **getPrinters()** → Expected: array of printer objects; at minimum the system default printer listed | ✅ | ✅ | 🧪 | Empty array on macOS with no printers configured. Printing was not exercised. |
 | `print()` — native dialog | Print → **print (with dialog)** → Expected: OS print dialog opens; confirm → page sent to printer | 🧪 | ✅ | 🧪 | Requires installed printer |
 | `print()` — silent | Print → **print silent** → Expected: page sent directly to default printer without dialog | 🧪 | ✅ | 🧪 | Requires installed printer |
 | `printToPDF()` — to file path | Enter absolute destination path → **printToPDF()** → Expected: `{ path: "…" }` returned; PDF file created at that path and opens correctly | ✅ | ✅ | ✅ | |
@@ -288,10 +306,10 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `isEnabled()` | Auto launch → **isEnabled()** → Expected: `false` on first run; `true` after enabling | 🧪 | ✅ | — | Linux: always returns `false` (deliberate no-op) |
+| `isEnabled()` | Auto launch → **isEnabled()** → Expected: `false` on first run; `true` after enabling | ⚠️ first launch only | ✅ | — | macOS returned false. On Linux the call rejects as unsupported, verified on Ubuntu ARM64. |
 | `setEnabled(true)` | → **setEnabled(true)** → log out / reboot → Expected: app launches at login; `isEnabled()` returns `true` | 🧪 | ✅ | — | Dev-mode path may work on macOS; packaged app more reliable on Windows |
 | `setEnabled(false)` | After enabling → **setEnabled(false)** → reboot → Expected: app does NOT auto-start; `isEnabled()` returns `false` | 🧪 | ✅ | — | |
-| `getSettings()` | Auto launch → **getSettings()** → Expected: `{ openAtLogin: bool, … }` object | 🧪 | ✅ | — | |
+| `getSettings()` | Auto launch → **getSettings()** → Expected: `{ openAtLogin: bool, … }` object | ✅ | ✅ | ✅ | Ubuntu returned openAtLogin false. |
 
 ### Native Theme — Playground: **Theme tab**
 
@@ -403,15 +421,15 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 
 | Feature | Steps / Expected | macOS | win | lin | Notes |
 |---------|-----------------|-------|-----|-----|-------|
-| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | 🧪 | 🧪 | ✅ | Loopback feed on ARM64 |
-| `update-available` event | Feed has newer version → Expected: `update-available` event with `UpdateInfo` (`version`, `releaseNotes`) | 🧪 | 🧪 | ✅ | Confirmed version 1.0.1 |
-| `update-not-available` event | Feed has same/older version → Expected: `update-not-available` event | 🧪 | 🧪 | 🧪 | |
+| `checkForUpdate()` | Updater → **checkForUpdate()** → Expected: `checking-for-update` event; then `update-available` or `update-not-available` | ✅ | 🧪 | ✅ | Loopback feed on ARM64 |
+| `update-available` event | Feed has newer version → Expected: `update-available` event with `UpdateInfo` (`version`, `releaseNotes`) | ✅ | 🧪 | ✅ | Ubuntu 1.0.1 and macOS 1.0.3 |
+| `update-not-available` event | Feed has same/older version → Expected: `update-not-available` event | ✅ | 🧪 | 🧪 | |
 | `downloadUpdate()` | After `update-available` → **downloadUpdate()** → Expected: `download-progress` events; then `update-downloaded` | 🧪 | 🧪 | 🧪 | |
 | `download-progress` event | During download → Expected: repeated events with `{ bytesPerSecond, percent, transferred, total }` | 🧪 | 🧪 | 🧪 | |
 | `update-downloaded` event | After download completes → Expected: `update-downloaded` event fires | 🧪 | 🧪 | ✅ | Received 1.0.1 |
 | `quitAndInstall()` | After `update-downloaded` → **quitAndInstall()** → Expected: app quits; installer / updater runs | 🧪 | 🧪 | ✅ | System authorization and automatic relaunch |
-| `error` event | Provide invalid feed URL → **checkForUpdate()** → Expected: `error` event with error message | 🧪 | 🧪 | 🧪 | |
-| Bridge absent when disabled | `app.autoUpdater.enabled: false` in config → Electron Info → Expected: updater bridge shown as absent | 🧪 | 🧪 | 🧪 | |
+| `error` event | Use a missing feed URL → **checkForUpdate()** → Expected: `error` event with error message | ✅ | 🧪 | 🧪 | |
+| Disabled updater | Set `autoUpdater.enabled: false`. The bridge remains available. Both `checkForUpdate()` and `downloadUpdate()` resolve to `undefined`. | ✅ | 🧪 | 🧪 | Checked in all three packaged load modes. |
 
 ---
 
@@ -611,8 +629,8 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 | `remove(key)` | After `set()` → **remove(key)** → `get(key)` → Expected: `{ value: null }` | ✅ | ✅ | ✅ | |
 | `clear()` | Store multiple keys → **clear()** → `keys()` → Expected: empty array | ✅ | ✅ | ✅ | |
 | `keys()` | After storing N entries → **keys()** → Expected: array with all key names | ✅ | ✅ | ✅ | |
-| Persistence across restarts | `set(key, value)` → quit & relaunch → `get(key)` → Expected: value still present | ✅ | ✅ | ✅ | Stored as JSON via electron-store in userData |
-| `capacitorPlugins.preferences: false` mode | Set `capacitorPlugins: { preferences: false }` in `electron.config.ts` → restart → `set(key, value)` → quit & relaunch → `get(key)` → Expected: `{ value: null }` (data NOT persisted — localStorage cleared between launches) | ✅ | ✅ | ✅ | Config change required; `localStorage` backend is a web-compatibility fallback only |
+| Persistence across restarts | `set(key, value)` → quit & relaunch → `get(key)` → Expected: value still present | ✅ | ✅ | ✅ | Native preferences use CapacitorStorage/{appId}/preferences.json under userData. |
+| `capacitorPlugins.preferences: false` mode | Disable native preferences, store a value, quit and relaunch with the same profile and protocol origin. Read back the same value from the web fallback. | ✅ | 🧪 | 🧪 | Retest Windows and Linux with a fixed origin. A new port gives localStorage a different origin. |
 
 ### Privacy Screen — Playground: **Privacy tab**
 
@@ -649,14 +667,14 @@ Needs `security.allowedPermissions: ['display-capture']`, set in the playground.
 | Tray icon — runtime | Configure `ui.trayMenu` with icon path → launch → Expected: icon appears in system tray / menu bar | 🧪 | 🧪 | 🧪 | |
 | Project-root asset paths | Use a project-root path in `electron.config.ts` (e.g. `assets/icon.png`) → `open` → Expected: runtime loads it | ✅ | 🧪 | 🧪 | |
 | Plugin settings read | Declare `configSections` in a plugin and set its section in `capacitor.config.ts` → `sync` → build → Expected: the packaged plugin reads it from `capacitor.config.json` | ✅ | ✅ | 🧪 | |
-| `capacitorPlugins.preferences: false` | Set `capacitorPlugins: { preferences: false }` → Expected: `@capacitor/preferences` uses `localStorage` (not electron-store); verified by data being lost on app restart | 🧪 | 🧪 | 🧪 | |
-| App protocol handler compatibility | Set `app.loadMode: 'protocol'` and leave `app.protocol.handler` unset → Expected: app serves through the default `buffer` handler; set `handler: 'handle'` only when validating Electron's newer protocol API for your target build | 🧪 | 🧪 | 🧪 | `buffer` remains the compatibility default intentionally |
+| `capacitorPlugins.preferences: false` | Disable native preferences and check that `@capacitor/preferences` writes to `localStorage` without creating the native preferences file. | ✅ | 🧪 | 🧪 | Verified in a packaged app with a fresh profile. |
+| App protocol handler compatibility | Set `app.loadMode: 'protocol'` and leave `app.protocol.handler` unset → Expected: app serves through the default `buffer` handler; set `handler: 'handle'` only when validating Electron's newer protocol API for your target build | ✅ | 🧪 | 🧪 | Loaded with the default buffer handler and the explicit handle option on Electron 45.8.3. |
 | CSP — string | Set `security.csp: "default-src 'self'"` → load page → Expected: CSP applied; external resource loads blocked | ✅ | ✅ | 🧪 | |
 | CSP — object | Set CSP as `{ "default-src": ["'self'"] }` → Expected: auto-assembled CSP string applied | ✅ | ✅ | 🧪 | |
 | CSP — false (disabled) | Set `security.csp: false` → Expected: no CSP header; external resources load freely | ✅ | ✅ | 🧪 | Dev only — not recommended for production |
-| CSP — protocol mode direct header | Set `app.loadMode: 'protocol'` and `security.csp: "default-src 'self'"` → load `capacitor-electron://localhost/index.html` and a missing asset in Network panel → Expected: both app and error responses include `Content-Security-Policy` | 🧪 | 🧪 | 🧪 | Confirms custom protocol responses carry CSP directly, not only through `webRequest` |
+| CSP — protocol mode direct header | Set `app.loadMode: 'protocol'` and `security.csp: "default-src 'self'"` → load `capacitor-electron://localhost/index.html` and a missing asset in Network panel → Expected: both app and error responses include `Content-Security-Policy` | ✅ | 🧪 | 🧪 | Both handlers supplied CSP on 200 and 404 before webRequest changes. With the usual listener, handle returned two identical policies. |
 | Single instance lock | Set `app.singleInstance: true` → launch second instance → Expected: second instance exits; first window gains focus | ✅ | ✅ | 🧪 | Required for Windows deep linking |
-| `loadMode: 'server'` | Set `app.loadMode: 'server'` → launch → verify URL in DevTools → Expected: app served from `http://127.0.0.1:<port>` instead of `file://` | 🧪 | 🧪 | 🧪 | Enables WebUSB / WebBluetooth; no visual difference |
+| `loadMode: 'server'` | Set `app.loadMode: 'server'` → launch → verify URL in DevTools → Expected: app served from `http://127.0.0.1:<port>` instead of `file://` | ✅ | 🧪 | 🧪 | Confirmed the loopback URL in a packaged app. No devices attached. |
 | `loadMode: 'file'` IPC trust | In a packaged file-mode build, navigate the main window to a local HTML file outside `resources/app/` → Expected: privileged IPC from that file is rejected; app files under `resources/app/` remain trusted | 🧪 | 🧪 | 🧪 | Security guard: local files are not automatically trusted |
 | Vite dev URL | Set `dev.url` in config → `open` → Expected: Electron loads from that URL | ✅ | ✅ | 🧪 | |
 | Electron hot-restart on main change | `open` → edit `electron/dist/main.cjs` → save → Expected: Electron main process restarts; window reloads | ✅ | ✅ | ✅ | Verified with edits to main.ts on Ubuntu and Windows ARM64 |
